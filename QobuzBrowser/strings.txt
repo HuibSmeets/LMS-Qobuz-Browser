@@ -1,0 +1,11 @@
+PLUGIN_QOBUZBROWSER
+	EN	Qobuz Browser
+
+PLUGIN_QOBUZBROWSER_DESC
+	EN	Browse Qobuz as a page in Material Skin: Discover, My Stuff, album and artist pages. Uses the Qobuz plugin for everything; tapping Qobuz still opens its own menu.
+
+PLUGIN_QOBUZBROWSER_NEEDS_MATERIAL
+	EN	Qobuz Browser opens in Material Skin 6.5.1 or later. Use the Qobuz menu here.
+
+PLUGIN_QOBUZBROWSER_NEEDS_QOBUZ
+	EN	Qobuz Browser needs the Qobuz plugin. Install and sign in to Qobuz first.
