@@ -91,7 +91,25 @@ In LMS go to **Settings → Plugins → Additional Repositories** and add:
 https://simonarnold002.github.io/LMS-Qobuz-Browser/repo.xml
 ```
 
-Then install **Qobuz Browser** from the plugin list, restart, and reload Material in your browser. Open it from **Apps → Qobuz Browser**.
+Then install **Qobuz Browser** from the plugin list and restart LMS.
+
+### Refresh Material
+
+**Qobuz Browser doesn't show until Material has been refreshed.** Once LMS has restarted, do this in every browser you use Material in:
+
+| System | How to refresh |
+|---|---|
+| **Windows** | Chrome, Edge, Firefox: **Ctrl + F5** or **Ctrl + Shift + R** |
+| **macOS** | Safari: **Option + Command + R**. Chrome, Edge, Firefox: **Command + Shift + R** |
+| **Linux, ChromeOS** | Chrome, Firefox: **Ctrl + Shift + R** |
+| **iPhone, iPad** | Safari: the reload arrow in the address bar. Chrome: **⋯ → Reload** (iPad: the reload button) |
+| **Android** | Chrome, Firefox: **⋮**, then the reload arrow |
+
+If Material is on your Home Screen as an app, close it fully and open it again.
+
+Refresh the same way after an update.
+
+Open the plugin from **Apps → Qobuz Browser**.
 
 ## License
 

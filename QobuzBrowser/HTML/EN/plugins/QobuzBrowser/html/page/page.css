@@ -17,7 +17,6 @@
   --hover: var(--list-hover-color, rgba(255, 255, 255, 0.04));
   --line: var(--list-item-border-color, rgba(237, 232, 232, 0.1));
   --active: var(--active-color, var(--accent-color, #82b1ff));
-  --panel: color-mix(in srgb, var(--popup) 55%, transparent);
   --hdr: color-mix(in srgb, var(--text) 6%, transparent);
   --rw: 139px;                 /* a tile, as Material's Home row (DSC's --rw) */
   --cr: 9px;                   /* Material's Round covers setting (on, its default): 9px in a tile, 4px in a list row */
@@ -66,14 +65,14 @@
 /* The page scrolls between Material's subtoolbar and its foot. */
 .qb { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; position: relative; }
 
-/* ------------------------------------------------------------------ the head: logo, tabs, search */
+/* ------------------------------------------------------------------ the head: logo, genre filter, tabs */
 .qhead { position: sticky; top: 0; z-index: 10; height: var(--qhh, 58px); display: flex; justify-content: center; align-items: center; padding: 6px var(--gutter) 18px; background: var(--bg); }
 .qlogo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); }
 .qlogo img { width: 34px; height: 34px; display: block; }
 .qlogo .wm { font-size: 30px; font-weight: 500; letter-spacing: 0.01em; line-height: 1; }
 
-/* Tabs centred under the logo, search at the right on the same line (a three-column grid, so the tabs stay in the true
-   centre whatever the search's width). Sticky under the logo: the logo, the tabs and the search stay, the content scrolls. */
+/* Tabs centred under the logo, the genre filter at the left on the same line (a three-column grid, so the tabs stay in the
+   true centre whatever the filter's width). Sticky under the logo: the logo and the tabs stay, the content scrolls. */
 .qbar {
   position: sticky; top: var(--qhh, 58px); z-index: 10;
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
@@ -96,7 +95,7 @@
 .qroot:not(.touch) .qtab:hover { background: var(--hover); }
 .qtab:focus-visible { outline: 2px solid var(--active); outline-offset: -2px; }
 
-/* The genre filter: the bar's left column, the search's twin on the right (its field look), on Discover and its lists. */
+/* The genre filter: the bar's left column, in the search field's look, on Discover. */
 .qfilter { grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; }
 .gpick { height: 38px; max-width: 100%; gap: 6px; padding: 0 6px 0 12px; border-radius: 19px; border-color: transparent; background: var(--hdr); font-size: var(--std); }
 .gpick .gi0 { font-size: 20px; opacity: 0.7; }
@@ -151,7 +150,6 @@
 .ghdr .hico .mi { font-size: 24px; }
 .ghdr .n { font-weight: 400; opacity: var(--sub-op); color: var(--text); font-size: var(--small); }
 .ghdr .grow { flex: 1; }
-.ghdr .ib { color: var(--text); }
 /* Material's More (.browse-more): the small size in a 1px pill in the text colour, at 0.7; the active colour pointed at. */
 .ghdr .more {
   margin-right: 4px; padding: 4px 8px 3px; border: 1px solid var(--text); border-radius: 16px; background: transparent;
@@ -232,8 +230,6 @@
 .within { cursor: text; }
 .within:not(.open) { display: none; }
 .within input { width: 0; }            /* the field sets the width, never the text in it */
-.within .wclr { width: 30px; height: 30px; }
-.within .wclr .mi { font-size: 18px; }
 .svgi { display: inline-block; width: 20px; height: 20px; background: currentColor; opacity: 0.7; flex: 0 0 auto;
   -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
 /* Material's album grid: its own tile width (--gw, set from the page's width as Material sets it), as many columns as fit,
@@ -243,13 +239,12 @@
 
 .loading { padding: 40px 16px; text-align: center; opacity: 0.6; }
 
-/* A middle width (an upright tablet): narrower tabs, so the search keeps its room and the tabs their centre. */
+/* A middle width (an upright tablet): narrower tabs, so the filter keeps its room and the tabs their centre. */
 .qroot.mid .qtab { min-width: 112px; }
 
 /* ------------------------------------------------------------------ narrow */
-/* A phone (and an upright small tablet): the filter and the search share a line, the tabs share the width under them. */
-.qroot.narrow { --gutter: 12px; }
-.qroot.narrow { --qhh: 46px; }
+/* A phone (and an upright small tablet): the filter on a line of its own, the tabs share the width under it. */
+.qroot.narrow { --gutter: 12px; --qhh: 46px; }
 .qroot.narrow .qhead { padding: 4px var(--gutter) 14px; }
 .qroot.narrow .qlogo img { width: 28px; height: 28px; }
 .qroot.narrow .qlogo .wm { font-size: 26px; }
@@ -299,9 +294,9 @@
 .qroot:not(.touch) .trk:hover .tmenu { visibility: visible; }
 
 /* ---- The release view (an album opened from a tile). It fits the page's frame. Wide (600px and more, wider than tall by a
-   quarter, Material's own "wide" rule for its Now Playing): the back row over the cover at the left, the pills over the
-   tracks at the right; the tracks scroll in their own panel to the frame's foot; the facts' last line level with it.
-   Upright: DSC's album, the cover centred, its facts, the pills, the tracks under them. Sizes: page.js sizeRel(). */
+   quarter, Material's own "wide" rule for its Now Playing): the cover, its pills and its facts at the left, the tracks at
+   the right in their own scrolling panel, its foot level with the facts' last line. Upright: DSC's album, the cover centred,
+   its pills, its facts, the tracks under them. Sizes: page.js sizeRel(). */
 .qroot.relview .qmain { padding-top: 0; }
 .rel { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
 .rside { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
@@ -337,10 +332,11 @@
 .rlink { cursor: pointer; }
 .qroot:not(.touch) .rlink:hover { text-decoration: underline; }
 .rsub { font-size: var(--std); opacity: var(--sub-op); line-height: 1.6; }
+/* The links under the facts (Credits, Qobuz, the booklet) and the label's name: the artist line's colour; "Music Label:" dimmed. */
 .rsub.rlinks, .rsub .rlabel { opacity: 1; color: var(--active); }
 .rsub:has(> .rlabel) { opacity: 1; }
-.rbook .mi { font-size: 1.15em; vertical-align: -0.2em; margin-right: 2px; }   /* the booklet's PDF icon before its name */   /* Music Label: its name a link in the artist line's colour, the words dimmed as before */
-.rsub > .rpre { opacity: var(--sub-op); }   /* Credits · Qobuz under the facts, the artist line's colour */
+.rsub > .rpre { opacity: var(--sub-op); }
+.rbook .mi { font-size: 1.15em; vertical-align: -0.2em; margin-right: 2px; }   /* the booklet's PDF icon before its name */
 .rmain { display: flex; flex-direction: column; min-width: 0; margin-top: 12px; }
 /* Material's pills (its album page's .context-button: 100px corners, no capitals): 36px high, 10px in, 78px at least, 1px
    border in the list line's colour, its standard font, the 24px icon then the word; 8px apart. */
@@ -353,8 +349,8 @@
 .pill .mi { font-size: 24px; }
 .pill .svgi { width: 24px; height: 24px; opacity: 1; }
 .qroot:not(.touch) .pill:hover { background: var(--hover); }
-/* Material's ovals (its .context-button) throughout. Where their words don't fit (under 800px, or a cover too narrow for
-   them), each keeps its oval with its icon alone. The review's ⓘ: an oval with its icon, in the active colour while shown. */
+/* Material's ovals (its .context-button) throughout. Where their words don't fit (a cover too narrow for them),
+   each keeps its oval with its icon alone. The review's ⓘ: an oval with its icon, in the active colour while shown. */
 .rbar.ic .pill { min-width: 0; }
 .rbar.ic .pill > span:last-child:not(:first-child) { display: none; }
 .rbar > .pill { flex: 0 0 auto; }
@@ -366,7 +362,6 @@
 /* Material's album rows: the track number where the cover would be (its .tnum: at the right of 32px, half opacity), the
    title, the artist line (on every track or none), the hover buttons, the ⋮. */
 .rtrk .tnum { min-width: 32px; text-align: right; opacity: 0.5; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
-.rtrk { height: 47px; }
 .rtrk.off .tx, .rtrk.off .tnum { opacity: var(--sub-op); }   /* a track Qobuz won't stream: drawn, not played */
 .rhd { display: flex; align-items: center; min-height: 40px; padding: 4px 4px 4px 16px; border-bottom: 1px solid var(--line); font-weight: 500; color: var(--active); }
 .rhd .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

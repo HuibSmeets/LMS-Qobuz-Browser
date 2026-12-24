@@ -12,7 +12,7 @@ use Slim::Utils::PluginManager;
 use Slim::Utils::Strings qw(cstring);
 
 # The last Qobuz plugin release the page was checked against (its menus are read by row text and order).
-use constant QOBUZ_TESTED => '3.7.5';
+use constant QOBUZ_TESTED => '3.7.6';
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.qobuzbrowser',

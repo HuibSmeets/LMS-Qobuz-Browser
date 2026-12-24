@@ -17,7 +17,7 @@
 (function () {
   'use strict';
 
-  // ------------------------------------------------------------------ Material's frame (stage 1)
+  // ------------------------------------------------------------------ Material's frame
   // The page's styles: page.css beside this file (the same version), loaded into the page's shadow root.
   var CSS_URL = (function () {
     var s = document.currentScript && document.currentScript.src;
@@ -173,7 +173,7 @@
     searchBtn(false);
     R = null;
     DRAWN = null;
-    topRows = null; GENRES = null; GNAMES = null; SM = null;
+    OPEN = {}; GNAMES = null;
   }
 
   // Material showing the menu the page opened over: the page. Showing another page while that menu is in its history (an
@@ -221,7 +221,7 @@
         typeof ResizeObserver !== 'function' || typeof HTMLElement.prototype.attachShadow !== 'function' ||
         typeof lmsCommand !== 'function' || typeof bus !== 'object' || typeof store !== 'object' ||
         typeof v.entry !== 'function' || typeof v.click !== 'function' || typeof v.itemAction !== 'function' || typeof v.itemMenu !== 'function' ||
-        typeof v.showMore !== 'function' || typeof v.backBtnPressed !== 'function' || typeof v.allowShuffle !== 'function' ||
+        typeof v.showMore !== 'function' || typeof v.calcSizes !== 'function' || typeof v.backBtnPressed !== 'function' || typeof v.allowShuffle !== 'function' ||
         typeof store.commit !== 'function' || !(store.state.visibleMenus instanceof Set) ||
         !(typeof Vue === 'function' && Vue.options && Vue.options.directives && Vue.options.directives.longpress)) {
       return false;
@@ -356,15 +356,13 @@
     'PLUGIN_QOBUZ_AWARDS', 'PLUGIN_QOBUZ_BOOKLET', 'PLUGIN_QOBUZ_GOODIES', 'PLUGIN_QOBUZ_PERFORMERS', 'PLUGIN_QOBUZ_ADD_FAVORITE_RELEASE',
     'PLUGIN_QOBUZ_REMOVE_FAVORITE_RELEASE', 'TECHNICAL_INFORMATION', 'PLUGIN_QOBUZ_ADD_FAVORITE_ARTIST', 'PLUGIN_QOBUZ_REMOVE_FAVORITE_ARTIST',
     'PLUGIN_QOBUZ_BIOGRAPHY', 'PLUGIN_QOBUZ_SIMILAR_ARTISTS', 'ALBUMS', 'ALBUMREPLAYGAIN'];
-  var T = {}, strings = null;
+  var T = {}, WORDS = {};
   function loadStrings() {
-    if (!strings) {
-      strings = rpc(['getstring', TOKENS.join(',')]).then(function (r) {
+    return once(WORDS, 'read', function () {
+      return rpc(['getstring', TOKENS.join(',')]).then(function (r) {
         TOKENS.forEach(function (k) { T[k] = r[k] !== undefined ? String(r[k]) : k; });
       });
-      strings.catch(function () { strings = null; });
-    }
-    return strings;
+    });
   }
 
   // A row's address: its menu (tag) and its item_id (a search's rows: an artist carries it in its go action), for the
@@ -432,42 +430,55 @@
     rec.tag = c[0];
     rec.rid = search ? null : id ? id.slice(8) : '';   // a typed search's read is its step's alone
   }
-  function find(rows, name) {
-    for (var i = 0; i < rows.length; i++) { if (String(rows[i].text) === name) { return i; } }
-    return -1;
+  // The address of the row with one of the server's words (tok) for its text; none: null.
+  function rowAt(rows, tok) {
+    return at(rows.filter(function (x) { return String(x.text) === T[tok]; })[0]);
+  }
+  // The same for a row that must be there; without it, what the plugin says instead (its only row).
+  function needRow(rows, tok) {
+    var a = rowAt(rows, tok);
+    if (!a) { throw new Error(rows.length === 1 && rows[0].text ? String(rows[0].text) : 'Qobuz: no "' + T[tok] + '"'); }
+    return a;
+  }
+  // Rows as names with their addresses (genres, playlists categories, recent searches).
+  function named(rows) {
+    return rows.map(function (x) { return { name: String(x.text), type: x.type, addr: at(x) }; });
   }
   // The reads made for a step, kept with it (S.reads) as Material keeps the step in its history: Back draws it again with
   // no read; a step opened anew reads anew (a failure is never kept). The plugin's top menu and its genres, where the page
-  // finds its lists by their names, are read once while the page is open.
-  var topRows = null, GENRES = null;
-  function keep(box, k, p) {
-    box[k] = p;
-    p.catch(function () { if (box[k] === p) { delete box[k]; } });
-    return p;
-  }
-  function kept(k, make) {
-    var b = S.reads || (S.reads = {});
-    return b[k] || keep(b, k, make());
-  }
-  function rowsOf(tag, id) {
-    return kept('rows ' + tag + ' ' + id, function () { return items(tag, 0, LMS_BATCH_SIZE, id).then(function (r) { return r.rows; }); });
-  }
-  function top() {
-    if (!topRows) {
-      topRows = Promise.all([loadStrings(), items('qobuz', 0, LMS_BATCH_SIZE)]).then(function (r) { return r[1].rows; });
-      topRows.catch(function () { topRows = null; });
+  // finds its lists by their names, are read once while the page is open (OPEN).
+  var OPEN = {};
+  // A read made once and kept in box under k; a failed one is not kept.
+  function once(box, k, make) {
+    if (!box[k]) {
+      var p = box[k] = make();
+      p.catch(function () { if (box[k] === p) { delete box[k]; } });
     }
-    return topRows;
+    return box[k];
   }
-  function topRow(tok) {
-    return top().then(function (rows) {
-      var i = find(rows, T[tok]);
-      if (i < 0) { throw new Error(rows.length === 1 && rows[0].text ? String(rows[0].text) : 'Qobuz: no "' + T[tok] + '"'); }
-      return at(rows[i]);
+  function kept(k, make) { return once(S.reads || (S.reads = {}), k, make); }
+  // The whole of the plugin's menu at an address; again: read anew (the step's own read too).
+  function menuAt(a, again) { return items(a.tag, 0, LMS_BATCH_SIZE, a.id, again ? [] : null); }
+  function rowsOf(a) {
+    return kept('rows ' + a.tag + ' ' + a.id, function () { return menuAt(a).then(function (r) { return r.rows; }); });
+  }
+  // An album's or an artist's own menu (kind), kept with the step as parse reads it.
+  function ownMenu(kind, a, again, parse) {
+    var k = kind + ' ' + a.tag + ' ' + a.id;
+    if (again && S.reads) { delete S.reads[k]; }
+    return kept(k, function () {
+      return Promise.all([loadStrings(), menuAt(a, again)]).then(function (r) { return parse(r[1]); });
     });
   }
+  function top() {
+    return once(OPEN, 'top', function () {
+      return Promise.all([loadStrings(), menuAt({ tag: 'qobuz' })]).then(function (r) { return r[1].rows; });
+    });
+  }
+  function topRow(tok) {
+    return top().then(function (rows) { return needRow(rows, tok); });
+  }
 
-  // "Title\nArtist (Year)" -> a tile. Hi-Res: the plugin's own " (Hi-Res)" on the title (its Hi-Res label setting).
   // A row's picture, as Material's list sets it (browse-resp.js): resolveImage on the row's icon at the list size, then
   // mapIcon by the command's tag. The plugin's own pictures come out as the plugin sent them; its generic menu icons
   // Material draws as its own icons, where the page draws its placeholder. A grid tile draws it as Material's grid does
@@ -488,7 +499,8 @@
   // A track's row, as Material reads one: LMS marks it goAction playControl instead of play where the player's "don't let a
   // tap replace the queue" setting is on (XMLBrowser's defeatDestructiveTouchToPlay, by the queue's state).
   function isTrack(x) { return x.style === 'itemplay' || x.goAction === 'play' || x.goAction === 'playControl'; }
-  function tile(row, kind, from) {
+  // "Title\nArtist (Year)" -> a tile. Hi-Res: the plugin's own " (Hi-Res)" on the title (its Hi-Res label setting).
+  function tile(row, kind) {
     var t = String(row.text || '').split('\n'), img = matImage(row);
     var hr = ' (' + T.PLUGIN_QOBUZ_HIRES + ')', title = t[0] || '', hires = false;
     if ((kind === 'album' || kind === 'track') && title.indexOf(hr) >= 0) { hires = true; title = title.replace(hr, ''); }
@@ -501,28 +513,24 @@
     };
   }
   // A list's rows; the plugin's own text rows (its "Empty" for a list with nothing in it) are not items.
-  function listOf(r, kind, from) {
+  function listOf(r, kind) {
     var rows = r.rows.filter(function (x) { return x.style !== 'itemNoAction' && x.type !== 'text' && x.type !== 'textarea'; });
     return { count: r.count - (r.rows.length - rows.length),
-      items: rows.map(function (x) { return tile(x, kind === 'mixed' ? (isTrack(x) ? 'track' : 'album') : kind, from); }) };
+      items: rows.map(function (x) { return tile(x, kind === 'mixed' ? (isTrack(x) ? 'track' : 'album') : kind); }) };
   }
   function readList(addr, n, kind) {
     return kept('list ' + addr.tag + ' ' + addr.id + ' ' + n + ' ' + kind, function () {
-      return items(addr.tag, 0, n, addr.id).then(function (r) { return listOf(r, kind, addr); });
+      return items(addr.tag, 0, n, addr.id).then(function (r) { return listOf(r, kind); });
     });
   }
 
   // The plugin's Search: its New search row and its recent searches, read each time the field is focused (a typed search
-  // renumbers them). SM: the last read, for the Enter or the recent search that follows it.
-  var SM = null;
+  // renumbers them). The last read is kept (OPEN.search), for the Enter that follows it.
   function searchMenu() {
-    SM = topRow('SEARCH').then(function (s) {
-      return items(s.tag, 0, LMS_BATCH_SIZE, s.id).then(function (r) {
-        return r.rows.map(function (x) { return { name: String(x.text), type: x.type, addr: at(x) }; });
-      });
+    delete OPEN.search;
+    return once(OPEN, 'search', function () {
+      return topRow('SEARCH').then(menuAt).then(function (r) { return named(r.rows); });
     });
-    SM.catch(function () { SM = null; });
-    return SM;
   }
   // ---- Discover: the plugin's lists. All genres: its Material Home rows (HomeExtras.pm, QobuzExtras<type>), the four in one
   // request as Material's Home asks for them (its home-extra); a See all reads its row's own command. A genre: its menu
@@ -544,7 +552,7 @@
         return SECS.map(function (s) {
           var o = r['material_home_' + homeTag(s) + '_obj'] || {}, rows = JSON.parse(JSON.stringify(o.item_loop || []));
           var one = { id: 2, method: data.method, params: data.params, result: { item_loop: JSON.parse(JSON.stringify(rows)), base: o.base, count: o.count, offset: o.offset } };
-          var resp = parseBrowseResp(one, undefined, { ihe: true, pinned: view.options.pinned, sortFavorites: false });
+          parseBrowseResp(one, undefined, { ihe: true, pinned: view.options.pinned, sortFavorites: false });
           withMat(rows, one.result.item_loop, o.base && o.base.actions, !IS_MOBILE);
           rows.forEach(function (x) { x._tag = homeTag(s); });
           return listOf({ count: o.count || 0, rows: rows }, 'album');
@@ -559,11 +567,7 @@
   }
   function listAddr(tok, genre) {
     return scope(genre === undefined ? S.genre : genre).then(function (sc) {
-      return (sc ? rowsOf(sc.tag, sc.id) : top()).then(function (rows) {
-        var i = find(rows, T[tok]);
-        if (i < 0) { throw new Error('Qobuz: no "' + T[tok] + '"'); }
-        return at(rows[i]);
-      });
+      return (sc ? rowsOf(sc) : top()).then(function (rows) { return needRow(rows, tok); });
     });
   }
   function secList(key, n) {
@@ -574,27 +578,19 @@
 
   // The genre filter's genres (the plugin's Genres rows): read when first needed.
   function genres() {
-    if (!GENRES) {
-      GENRES = topRow('GENRES').then(function (g) {
-        return items(g.tag, 0, LMS_BATCH_SIZE, g.id).then(function (r) {
-          var g2 = r.rows.map(function (x) { return { name: String(x.text), addr: at(x) }; });
-          GNAMES = g2.map(function (x) { return x.name; });
-          return g2;
-        });
+    return once(OPEN, 'genres', function () {
+      return topRow('GENRES').then(menuAt).then(function (r) {
+        var g = named(r.rows);
+        GNAMES = g.map(function (x) { return x.name; });
+        return g;
       });
-      GENRES.catch(function () { GENRES = null; });
-    }
-    return GENRES;
+    });
   }
 
   // Playlists: Qobuz Playlists' categories; in a genre, first All (the genre's own Qobuz Playlists).
   var CATS = [], CAT = 0;   // the step's categories, the one shown (S.picked: the one the listener chose, kept into See all and back)
   function playlistCats() {
-    return topRow('PLUGIN_QOBUZ_PUBLICPLAYLISTS').then(function (p) {
-      return rowsOf(p.tag, p.id).then(function (rows) {
-        return rows.map(function (x) { return { name: String(x.text), addr: at(x) }; });
-      });
-    });
+    return topRow('PLUGIN_QOBUZ_PUBLICPLAYLISTS').then(rowsOf).then(named);
   }
   function catsIn(cats, genre) {
     var all = genre >= 0 ? [{ name: tr('All'), addr: null }].concat(cats) : cats;
@@ -619,12 +615,7 @@
   function msAddr(key) {
     var m = MS[key];
     return m.top ? topRow(m.top)
-      : topRow('PLUGIN_QOBUZ_USER_FAVORITES').then(function (f) {
-        return rowsOf(f.tag, f.id).then(function (rows) {
-          var i = find(rows, T[m.fav]);
-          return i < 0 ? null : at(rows[i]);
-        });
-      });
+      : topRow('PLUGIN_QOBUZ_USER_FAVORITES').then(rowsOf).then(function (rows) { return rowAt(rows, m.fav); });
   }
   function msLoad(key, n) {
     return msAddr(key).then(function (a) { return a ? readList(a, n, MS[key].kind) : { count: 0, items: [] }; });
@@ -634,14 +625,7 @@
   // itemplay), a classical album's work headings (text) and work playlists, a multi-disc album's Disc rows; then
   // "Artist: X" (one per main artist), Add/Remove Qobuz favourites, Booklet, Credits, the facts ("Genre: ..."), Description,
   // "Released at: ...", "Label: ...", Awards, Copyright. Told apart by the server's own words for them.
-  function album(at, again) {
-    var k = 'album ' + at.tag + ' ' + at.id;
-    if (again && S.reads) { delete S.reads[k]; }
-    return kept(k, function () {
-      // again: read anew (the step's own read too)
-      return Promise.all([loadStrings(), items(at.tag, 0, LMS_BATCH_SIZE, at.id, again ? [] : null)]).then(function (r) { return parseAlbum(at, r[1]); });
-    });
-  }
+  function album(a, again) { return ownMenu('album', a, again, parseAlbum); }
   function starts(t, s) { return !!s && t.indexOf(s) === 0; }
   // Qobuz's favourites row, found by the plugin's own two strings for it (Add, Remove: the name in place of %s), whole.
   // Qobuz picks which one by its own favourite check; the page shows the row as Qobuz words it and decides nothing.
@@ -651,7 +635,7 @@
       return h.length === 2 && !!h[0] && t.length > h[0].length + h[1].length && t.indexOf(h[0]) === 0 && t.lastIndexOf(h[1]) === t.length - h[1].length;
     });
   }
-  function parseAlbum(addr, r) {
+  function parseAlbum(r) {
     var a = { flow: [], artists: [], facts: {}, info: {}, fav: null, tracks: 0, discs: 0 };
     var works = {}, disc = 0, n = 0, inTracks = true;
     var label = function (tok) { return T[tok] + T.COLON + ' '; };
@@ -700,7 +684,7 @@
     function open(a, again) {
       var ri = a.info[key];
       if (!ri) { return Promise.resolve(null); }
-      return items(ri.tag, 0, LMS_BATCH_SIZE, ri.id).then(function (r) {
+      return menuAt(ri).then(function (r) {
         if (r.title && r.title !== T[tok]) { throw new Error('opened "' + r.title + '"'); }
         if (r.window && r.window.textarea) { return { text: String(r.window.textarea) }; }
         var rows = r.rows.filter(function (x) { return String(x.text || ''); });
@@ -895,42 +879,20 @@
     if (xm) { xm.classList.toggle('on', !!S.q || (S.genre >= 0 && !R.querySelector('.qfilter').hidden)); }
   }
 
-  // ---- tile sizes: Material's own (browse-page.js layoutGrid + calcSizes, constants.js), from the page's width. A tile
-  // starts at 139px (104 at 350px or less; 94 for Home on a phone) and grows 5px at a time while the preferred columns
-  // (4; 3 for Home on a phone) still fit, up to a cap set by the width. Discover's rows are Material's Home rows; a list's
-  // grid is a plugin's album grid (its standard caps).
+  // ---- tile sizes: Material's own (browse-page.js layoutGrid, its calcSizes called). A tile grows 5px at a time while the
+  // preferred columns (4; 3 for Home on a phone) still fit the page's width, up to a cap set by the window's width.
+  // Discover's rows are Material's Home rows; a list's grid is a plugin's album grid (its standard caps).
   function matTile(home) {
-    var W = R.clientWidth, listWidth = W - (sbarSize() + 32 + 4 + 4);   // Material: scroll bar, jump list, left + right padding
+    var W = innerWidth, listWidth = R.clientWidth - ((IS_MOBILE ? 0 : getScrollBarSize()) + JUMP_LIST_WIDTH + 4 + 4);   // Material: scroll bar, jump list, left + right padding
     var small = home && W <= 440;
     var max = small ? (W > 340 ? 140 : 100) : W > 3500 ? (home ? 230 : 268) : W > 2500 ? (home ? 185 : 218) : W > 1750 ? (home ? 165 : 188) : (home ? 140 : 163);
-    var min = small ? 94 : W <= 350 ? 104 : 139;
-    var minH = small ? 141 : W <= 350 ? 151 : 195;
-    function calc(q, adjust) {
-      var w = min - adjust;
-      while (q && listWidth >= (w + 5) * q && w + 5 <= max) { w += 5; }
-      var mc = Math.floor(listWidth / w);
-      return { w: w, mc: mc, nc: Math.max(Math.min(mc, 20), 1) };
-    }
+    var grid = { grid: { type: small ? GRID_ICON_ONLY_ONLY : GRID_STANDARD } };
+    function calc(q, adjust) { return view.$options.methods.calcSizes.call(grid, q, listWidth, max, adjust); }
     var sz;
     for (var i = small ? 3 : 4; i >= 1; --i) { sz = calc(i, 0); if (sz.mc >= i) { break; } }
-    if (sz.nc === 1) { var alt = calc(2, 10); if (alt.nc > sz.nc) { sz = alt; } }
+    if (sz.nc === 1) { var alt = calc(2, 2 * GRID_STEP); if (alt.nc > sz.nc) { sz = alt; } }
     // ih: Material's tile height (calcSizes' h, its grid.ih)
-    return { w: sz.w, h: sz.w + (minH - 5 - min), ih: sz.w + (minH - min) };
-  }
-  // Material's scroll bar allowance (utils.js getScrollBarSize): none on a phone or tablet, else the bar's width, at least
-  // 16 on a Mac and 10 elsewhere.
-  var SBAR;
-  function sbarSize() {
-    if (SBAR !== undefined) { return SBAR; }
-    var ua = navigator.userAgent, mobile = /Android|webOS|iPhone|iPad|BlackBerry|Windows Phone|Opera Mini|IEMobile|Mobile/.test(ua) ||
-      (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
-    if (mobile) { return (SBAR = 0); }
-    var el = document.createElement('div');
-    el.style.cssText = 'overflow:scroll; visibility:hidden; position:absolute;';
-    document.body.appendChild(el);
-    var w = el.offsetWidth - el.clientWidth;
-    el.remove();
-    return (SBAR = Math.max(/Mac|iPhone|iPad/.test(ua) && !/Android/.test(ua) ? 16 : 10, w));
+    return { w: sz.w, h: sz.h - 5, ih: sz.h };
   }
   function sizeTiles() {
     var h = matTile(true), g = matTile(false);
@@ -948,6 +910,9 @@
   function rowMax() {
     return (ROWMAX = numScrollItems(view, document.getElementById('browse-view')));
   }
+
+  // A row's length on the page, by its kind: songs five, the rest rowMax().
+  function shelfSize(kind) { return kind === 'track' ? 5 : rowMax(); }
 
   // ---- pieces of the page
   // Every tile and track row is kept here by its data-r, for its menu and its buttons.
@@ -991,11 +956,11 @@
   // Material's custom actions in its menu on one of the page's items. Material's view holds one list, its read's (the
   // step's); the page's items come from several reads, so as the menu opens on one the list is that item's, by Material's
   // own rule (browse-resp.js: the app's own "<command>-<type>" category where one is defined, else "online-<type>"), and
-  // the step's comes back as the menu closes. With them, for an album or an artist, Qobuz's favourites, as the page has
-  // had it: the plugin offers it only as a row inside the album or the artist, so it is a custom action of the page's:
-  // the item's menu gets Material's marker for them (after a divider, as Material adds it); the row is read before the
-  // menu opens (itemMenu) and shown as Material shows it in the plugin's own menu (its words, Qobuz's Add or Remove, and
-  // its icon), and the action runs it (Material's lmscommand).
+  // the step's comes back as the menu closes. With them, for an album or an artist, Qobuz's favourites: the plugin offers
+  // it only as a row inside the album or the artist, so it is a custom action of the page's: the item's menu gets
+  // Material's marker for them (after a divider, as Material adds it); the row is read before the menu opens (itemMenu)
+  // and shown as Material shows it in the plugin's own menu (its words, Qobuz's Add or Remove, and its icon), and the
+  // action runs it (Material's lmscommand).
   function hasFav(it) { return !!(it && it.addr && it.addr.mat) && (it.kind === 'album' || it.kind === 'round'); }
   function regOf(mat) { return REG.filter(function (x) { return x && x.addr && x.addr.mat === mat; })[0] || null; }
   function favMark(it) {
@@ -1033,6 +998,10 @@
     var a = it && (it.addr || it.credit);
     return hasMenu(a && a.mat) ? '<button class="ib tmenu" type="button" aria-label="Menu"><span class="mi">more_vert</span></button>' : '';
   }
+  // A list row's play buttons (a mouse). long: as rowHtml's.
+  function rowBtns(it, long) {
+    return it.playable && hov(it.addr) ? '<span class="lbtns">' + hoverHtml(it.addr.mat, !long) + '</span>' : '';
+  }
   var PH = { round: 'person', wide: 'queue_music', album: 'album', track: 'music_note' };
   // An item as one of Material's list rows: its cover small, the title and subtitle, the hover buttons (a mouse), the ⋮.
   // long: a row of the step's own list where Material draws that list in its long-list layout (useRecyclerForLists: more
@@ -1044,7 +1013,7 @@
       (it.hires ? '<span class="tx"><span class="t hr"><span class="tt">' + esc(it.title) + '</span><span class="hires">' + esc(T.PLUGIN_QOBUZ_HIRES) + '</span></span>'
         : '<span class="tx"><span class="t">' + esc(it.title) + '</span>') +
       (it.sub ? '<span class="s">' + esc(it.sub) + '</span>' : '') + '</span>' +
-      (it.playable && hov(it.addr) ? '<span class="lbtns">' + hoverHtml(it.addr.mat, !long) + '</span>' : '') + menuBtn(it) + '</div>';
+      rowBtns(it, long) + menuBtn(it) + '</div>';
   }
   function tileHtml(it) {
     if (it.kind === 'track') { return rowHtml(it); }
@@ -1064,8 +1033,8 @@
   // Material's row: its first rowMax() tiles (songs: the first five), More only when the list holds more than that.
   var MORE = [];   // what each More opens (a list page)
   function shelfHtml(title, data, opts) {
-    if (!data || !data.items.length) { return opts.always ? '<section class="panel">' + head(title, 0, null, opts.chooser, opts.icon) + '<div class="loading">' + esc(tr('None')) + '</div></section>' : ''; }
-    var tracks = data.items[0].kind === 'track', shown = data.items.slice(0, tracks ? 5 : rowMax());
+    if (!data || !data.items.length) { return opts.always ? '<section class="panel">' + head(title, 0, null, opts.chooser, opts.icon) + none() + '</section>' : ''; }
+    var tracks = data.items[0].kind === 'track', shown = data.items.slice(0, shelfSize(data.items[0].kind));
     var body = tracks ? '<div class="tracks">' + shown.map(function (x) { return rowHtml(x); }).join('') + '</div>'
       : '<div class="scroller">' + shown.map(tileHtml).join('') + '</div>';
     var more = opts.list ? { key: String(MORE.push(opts.list) - 1), hidden: !(data.count > shown.length) } : null;
@@ -1086,15 +1055,18 @@
       // drawn into its row while the row is still on the page (another step or a redraw replaced it: nothing to draw into)
       load().then(function (html) {
         if (!p.isConnected) { return; }
-        var box = document.createElement('div'), at = p.parentNode;
+        var box = document.createElement('div');
         box.innerHTML = html;
         p.replaceWith.apply(p, [].slice.call(box.childNodes));
-        paintSvgs(at); settle();
+        settle();
       }).catch(function (x) { if (p.isConnected) { p.querySelector('.loading').outerHTML = failHtml(x); } });
     });
   }
-  function loading() { return '<div class="loading">…</div>'; }
-  function failHtml(e) { return '<div class="loading">' + esc(e && e.message || e) + '</div>'; }
+  // A line of text in a list's place: Material's dots, a failure, nothing to show (none: nothing search within matches).
+  function note(text) { return '<div class="loading">' + esc(text) + '</div>'; }
+  function loading() { return note('…'); }
+  function failHtml(e) { return note(e && e.message || e); }
+  function none() { return note(S.q ? tr("Nothing matches '%1'", S.q) : tr('None')); }
 
   // ---- Discover
   function discover() {
@@ -1131,13 +1103,12 @@
   // ---- My Stuff: each list a row whose More opens the list on its own page. A favourites list the account has none of: left out.
   function mystuff() {
     var keys = ['art', 'rel', 'song', 'pl', 'pur'];
-    // what a row shows: its tiles (rowMax), or five songs
-    return Promise.all(keys.map(function (k) { return msLoad(k, MS[k].kind === 'track' ? 5 : rowMax()); })).then(function (r) {
+    return Promise.all(keys.map(function (k) { return msLoad(k, shelfSize(MS[k].kind)); })).then(function (r) {
       var html = keys.map(function (k, i) {
         var m = MS[k];
         return shelfHtml(tr(m.title), r[i], { icon: m.icon, list: { type: 'ms', key: k, title: tr(m.title), icon: m.icon } });
       }).join('');
-      return html || '<div class="loading">' + esc(tr('None')) + '</div>';
+      return html || none();
     });
   }
 
@@ -1145,9 +1116,9 @@
   var RES = [['ARTISTS', 'round', 'person'], ['PLUGIN_QOBUZ_RELEASES', 'album', 'album'], ['SONGS', 'track', 'music_note'], ['PLAYLISTS', 'wide', 'queue_music']];
   function results(r) {
     return Promise.all(RES.map(function (x) {
-      var i = find(r.rows, T[x[0]]), a = i < 0 ? null : at(r.rows[i]);
+      var a = rowAt(r.rows, x[0]);
       if (!a) { return null; }
-      return readList(a, x[1] === 'track' ? 5 : rowMax(), x[1]).then(function (d) { return { d: d, a: a, x: x }; });
+      return readList(a, shelfSize(x[1]), x[1]).then(function (d) { return { d: d, a: a, x: x }; });
     }));
   }
   function searchPage() {
@@ -1164,10 +1135,10 @@
   }
 
   // ---- A list on its own page (a section's See all, a My Stuff list, a search's): search within (as you type), the sort,
-  // Material's Toggle view; its items as a grid (songs: a list). Its name and count are in the trail.
+  // Material's Toggle view; its items as a grid (songs: a list). Its name and count are in the bar's title.
   var SORTN = { qobuz: "Qobuz's order", as: 'Default order', alpha: 'Alphabetically', artist: 'By artist and album',
     new: 'Year (newest first)', old: 'Year (oldest first)' };
-  var CUR = null;   // the list on view: { d, sorts }
+  var CUR = null;   // the list on view: { d, sorts, songs }
   function listSorts(l, d) {
     var s = l.type === 'ms' ? MS[l.key].sorts : l.type === 'pl' || l.kind === 'wide' || l.kind === 'round' ? ['qobuz', 'alpha'] : ['qobuz', 'alpha', 'artist', 'new', 'old'];
     var years = d.items.some(function (x) { return x.year; });
@@ -1251,16 +1222,14 @@
   }
   function group(title, icon, list, extra) {
     var tracks = list[0].kind === 'track';
-    return '<section class="panel">' + (title ? '<div class="ghdr">' + (icon ? '<span class="hico">' + mi(icon) + '</span>' : '') + '<span class="gt">' + esc(title) + '</span>' + (extra || '') +
-      '<span class="n">' + list.length + '</span><span class="grow"></span></div>' : '') +
+    return '<section class="panel">' + (title ? head(title, list.length, null, extra, icon) : '') +
       (tracks || !gridOn() ? '<div class="tracks">' + list.map(function (x) { return rowHtml(x, view.useRecyclerForLists); }).join('') + '</div>' : '<div class="agrid">' + list.map(tileHtml).join('') + '</div>') +
       '</section>';
   }
   function xbody() {
     var l = S.list, list = sorted(CUR.d.items.filter(matches));
     if (!list.length) {
-      return (l.type === 'pl' ? '<section class="panel"><div class="ghdr"><span class="hico">' + mi(l.icon) + '</span><span class="gt">' + esc(l.title) + '</span>' + catChooser() + '</div></section>' : '') +
-        '<div class="loading">' + esc(S.q ? tr("Nothing matches '%1'", S.q) : tr('None')) + '</div>';
+      return (l.type === 'pl' ? '<section class="panel">' + head(l.title, 0, null, catChooser(), l.icon) + '</section>' : '') + none();
     }
     if (l.type === 'pl') { return group(l.title, l.icon, list, catChooser()); }
     var songs = list.filter(function (x) { return x.kind === 'track'; }), rest = list.filter(function (x) { return x.kind !== 'track'; });
@@ -1270,19 +1239,22 @@
   // search within or the sort changed: an artist's rows or an album's tracks (its biography or review closing first), or a list
   function qChanged() {
     if (S.page !== 'artist' && S.page !== 'release') { redrawX(); return; }
-    var c = R.querySelector('.wclr');
-    if (c) { c.hidden = !S.q; }
+    markClear();
     if (S.info) { toggleInfo(); return; }
     if (S.page === 'artist') { artFilter(); return; }
     var m = R.querySelector('.qmain .rlist');
     if (!m || !REL) { return; }
-    m.innerHTML = relMain(); paintSvgs(m); settle();
+    fill(m, relMain());
   }
   function redrawX() {
     var b = R.querySelector('.qmain .xbody');
     if (!b || !CUR) { return; }
-    b.innerHTML = xbody();
-    paintSvgs(b);
+    REG = [];   // every row of a list is in its body: the ones before go
+    fill(b, xbody());
+    markClear();
+  }
+  // Search within's ✕: there while it holds words.
+  function markClear() {
     var c = R.querySelector('.wclr');
     if (c) { c.hidden = !S.q; }
   }
@@ -1355,8 +1327,8 @@
   function openCredit(it, ev) {
     var c = it.credit, lc = it.title.toLowerCase();
     var own = (S.cred.artists || []).filter(function (x) { return x.addr && x.name.toLowerCase() === lc; })[0];
-    reading(c.mat, own ? Promise.resolve({ kind: 'round', title: own.name, addr: own.addr, big: own.big }) : !c ? Promise.resolve(null) : rowsOf(c.tag, c.id).then(function (rows) {
-      var i = find(rows, T.ARTISTS), a = i < 0 ? null : at(rows[i]);
+    reading(c.mat, own ? Promise.resolve({ kind: 'round', title: own.name, addr: own.addr, big: own.big }) : rowsOf(c).then(function (rows) {
+      var a = rowAt(rows, 'ARTISTS');
       return !a ? null : readList(a, LMS_BATCH_SIZE, 'round').then(function (d) {
         return d.items.filter(function (x) { return x.title.toLowerCase() === lc; })[0] || null;
       });
@@ -1364,28 +1336,22 @@
       if (a) { openArtist(a, ev); } else { tap(c, { page: 'search', search: it.title }, ev); }
     });
   }
-  function artistMenu(a0, again) {
-    var k = 'artist ' + a0.tag + ' ' + a0.id;
-    if (again && S.reads) { delete S.reads[k]; }
-    return kept(k, function () {
-      // again: read anew (the step's own read too)
-      return Promise.all([loadStrings(), items(a0.tag, 0, LMS_BATCH_SIZE, a0.id, again ? [] : null)]).then(function (r) {
-        var m = { rows: {}, fav: null, image: '' };
-        r[1].rows.forEach(function (x) {
-          var t = String(x.text || ''), me = at(x);
-          if (!me) { return; }
-          if (isFavRow(t, T.PLUGIN_QOBUZ_ADD_FAVORITE_ARTIST, T.PLUGIN_QOBUZ_REMOVE_FAVORITE_ARTIST)) { m.fav = { title: t, icon: matIcon(x), addr: me }; return; }
-          m.rows[t] = me;
-          // the plugin's Biography row carries the artist's picture
-          if (t === T.PLUGIN_QOBUZ_BIOGRAPHY) { m.image = matImage(x); }
-        });
-        return m;
-      });
+  function artistMenu(a, again) { return ownMenu('artist', a, again, parseArtist); }
+  function parseArtist(r) {
+    var m = { rows: {}, fav: null, image: '' };
+    r.rows.forEach(function (x) {
+      var t = String(x.text || ''), me = at(x);
+      if (!me) { return; }
+      if (isFavRow(t, T.PLUGIN_QOBUZ_ADD_FAVORITE_ARTIST, T.PLUGIN_QOBUZ_REMOVE_FAVORITE_ARTIST)) { m.fav = { title: t, icon: matIcon(x), addr: me }; return; }
+      m.rows[t] = me;
+      // the plugin's Biography row carries the artist's picture
+      if (t === T.PLUGIN_QOBUZ_BIOGRAPHY) { m.image = matImage(x); }
     });
+    return m;
   }
   // The releases: one list, its headings ("Albums (11)") starting each group; no headings: one group.
   function releaseGroups(addr) {
-    return kept('rel ' + addr.tag + ' ' + addr.id, function () { return items(addr.tag, 0, LMS_BATCH_SIZE, addr.id).then(function (r) {
+    return kept('rel ' + addr.tag + ' ' + addr.id, function () { return menuAt(addr).then(function (r) {
       var groups = [], g = null;
       r.rows.forEach(function (x) {
         if (x.type === 'header') {
@@ -1397,7 +1363,7 @@
         }
         if (x.style === 'itemNoAction' || x.type === 'text') { return; }
         if (!g) { g = { title: T.PLUGIN_QOBUZ_RELEASES, head: '', count: 0, items: [], addr: addr }; groups.push(g); }
-        g.items.push(tile(x, 'album', addr));
+        g.items.push(tile(x, 'album'));
       });
       groups.forEach(function (x) { x.count = x.count || x.items.length; });
       return groups;
@@ -1408,7 +1374,7 @@
     var it = S.art.it;
     return artistMenu(it.addr).then(function (m) {
       var rel = m.rows[T.PLUGIN_QOBUZ_RELEASES];
-      // Songs and Similar Artists: read when their rows come into view (songsHtml, simHtml)
+      // Songs and Similar Artists: read when their rows come into view (artRow)
       return (rel ? releaseGroups(rel) : Promise.resolve([])).then(function (groups) {
         var was = S.ART && S.ART.it === it ? S.ART : {};   // the step's, drawn again (Back, a resize)
         ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, bio: was.bio !== undefined ? was.bio : null, latest: latestOf(groups) };
@@ -1427,12 +1393,25 @@
   function loadBio(A) {
     if (A.bio !== null) { return Promise.resolve(); }
     var b = A.m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY];
-    return items(b.tag, 0, LMS_BATCH_SIZE, b.id).then(function (r) { A.bio = String(r.window.textarea || ''); });
+    return menuAt(b).then(function (r) { A.bio = String(r.window.textarea || ''); });
+  }
+  // An album's or an artist's own pieces: its ⓘ (its name: Review, Biography), its title's line (with its ⋮), the text ⓘ shows
+  // and the Close at its foot.
+  function infoBtn(name) {
+    return '<button class="pill rinfo-btn" type="button" aria-pressed="' + S.info + '" aria-label="' + esc(name) + '" title="' + esc(name) + '">' + mi('info_outline') + '</button>';
+  }
+  function titleHtml(it) {
+    return '<div class="rtl" data-r="' + (REG.push(it) - 1) + '"><h2 class="rt">' + esc(it.title) + '</h2>' + menuBtn(it) + '</div>';
+  }
+  function textPanel(cls, title, icon, text, credit) {
+    return '<section class="' + cls + '"><div class="ghdr rfocus" tabindex="-1"><span class="hico">' + mi(icon) + '</span><span class="gt">' + esc(title) + '</span></div><div class="rtext">' +
+      paras(text).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + (credit ? '<p class="rcred">' + esc(credit) + '</p>' : '') + '</div></section>';
+  }
+  function closeHtml() {
+    return '<div class="rclose"><button class="pill" type="button" data-rclose="1">' + mi('close') + '<span>' + esc(tr('Close')) + '</span></button></div>';
   }
   function artistHtml() {
     var A = ART, m = A.m, it = A.it, img = m.image || it.big || it.image;
-    var me = Object.assign({}, it, { kind: 'round', big: img });
-    var r = REG.push(me) - 1;
     var facts = A.groups.filter(function (g) { return g.head; }).map(function (g) { return g.head; }).join(' · ');
     return '<div class="rel art">' +
       '<div class="rside">' +
@@ -1440,10 +1419,10 @@
         '<div class="rcov photo">' + (img ? '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true"><img src="' + esc(img) + '" alt="">' : '<span class="ph mi">person</span>') + '</div>' +
         '<div class="rbar">' +
           (m.rows[T.SONGS] ? playPills('ap', m.rows[T.SONGS].mat) : '') +
-          (m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? '<button class="pill rinfo-btn" type="button" aria-pressed="' + S.info + '" aria-label="' + esc(T.PLUGIN_QOBUZ_BIOGRAPHY) + '" title="' + esc(T.PLUGIN_QOBUZ_BIOGRAPHY) + '">' + mi('info_outline') + '</button>' : '') +
+          (m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? infoBtn(T.PLUGIN_QOBUZ_BIOGRAPHY) : '') +
         '</div>' +
         '<div class="rinfo">' +
-          '<div class="rtl" data-r="' + r + '"><h2 class="rt">' + esc(it.title) + '</h2>' + menuBtn(it) + '</div>' +
+          titleHtml(Object.assign({}, it, { kind: 'round', big: img })) +
           (facts ? '<div class="rsub">' + esc(facts) + '</div>' : '') +
           (A.latest ? '<div class="rlatest"><div class="rlab">' + esc(tr('Latest release')) + '</div>' + tileHtml(A.latest) + '</div>' : '') +
         '</div>' +
@@ -1451,69 +1430,58 @@
       '<div class="rmain"><div class="rlist' + (S.info && A.bio !== null ? ' bio' : '') + '">' + artMain() + '</div></div>' +
       '</div>';
   }
-  // The artist's lists, each a row whose More opens it on its own page: Songs (five), each release group, Similar Artists.
+  // The artist's lists, in order: Songs, each release group (its rows are in: d), Similar Artists. Each is a row whose More
+  // opens it on its own page (artOpts; a group with no address: no More).
+  function artLists(A) {
+    var L = [], add = function (key, title, kind, icon) { if (A.m.rows[title]) { L.push({ key: key, title: title, addr: A.m.rows[title], kind: kind, icon: icon }); } };
+    add('songs', T.SONGS, 'track', 'music_note');
+    A.groups.forEach(function (g) { L.push({ title: g.title, addr: g.addr, kind: 'album', icon: 'album', d: { count: g.count, items: g.items } }); });
+    add('sim', T.PLUGIN_QOBUZ_SIMILAR_ARTISTS, 'round', 'person');
+    return L;
+  }
+  function artOpts(l) { return { icon: l.icon, list: l.addr ? { addr: l.addr, kind: l.kind, title: l.title, icon: l.icon } : null }; }
   function artMain() {
-    var A = ART, m = A.m;
-    if (S.info && A.bio !== null) { return bioHtml() + simHtml(); }
-    var h = '';
-    h += songsHtml();
-    A.groups.forEach(function (g) {
-      h += shelfHtml(g.title, { count: g.count, items: g.items }, { icon: 'album', list: g.addr ? { addr: g.addr, kind: 'album', title: g.title, icon: 'album' } : null });
-    });
-    h += simHtml();
-    return h || '<div class="loading">' + esc(tr('None')) + '</div>';
+    var A = ART;
+    if (S.info && A.bio !== null) { return bioHtml() + artLists(A).filter(function (l) { return l.key === 'sim'; }).map(artRow).join(''); }
+    return artLists(A).map(artRow).join('') || none();
   }
   // Search within an artist: each of its lists read whole on the first word typed (as its More reads it; once), its matches
   // in its row, More opening the list on the same words; a row with none goes.
   var artSeq = 0;
   function artFilter() {
-    var A = ART, my = ++artSeq, list = R.querySelector('.qmain .rlist'), c = R.querySelector('.wclr');
-    if (c) { c.hidden = !S.q; }
+    var A = ART, my = ++artSeq, list = R.querySelector('.qmain .rlist');
+    markClear();
     if (!A || !list || (S.info && A.bio !== null)) { return; }
-    if (!S.q && S.sort === 'qobuz') { list.innerHTML = artMain(); paintSvgs(list); settle(); return; }
+    if (!S.q && S.sort === 'qobuz') { fill(list, artMain()); return; }
     artAll().then(function (all) {
       if (my !== artSeq || ART !== A || !list.isConnected) { return; }
       var h = all.map(function (x) {
         var hit = x.d.items.filter(matches);
-        if (x.kind === 'album' || S.sort === 'alpha') { hit = sorted(hit); }
-        return hit.length ? shelfHtml(x.title, { count: hit.length, items: hit }, { icon: x.icon, list: x.list }) : '';
+        if (x.l.kind === 'album' || S.sort === 'alpha') { hit = sorted(hit); }
+        return hit.length ? shelfHtml(x.l.title, { count: hit.length, items: hit }, artOpts(x.l)) : '';
       }).join('');
-      list.innerHTML = h || '<div class="loading">' + esc(tr("Nothing matches '%1'", S.q)) + '</div>';
-      paintSvgs(list); settle();
+      fill(list, h || none());
     }).catch(function (e) { if (my === artSeq) { failed(e); } });
   }
   function artAll() {
-    var A = ART, m = A.m;
-    if (!A.all) {
-      var L = [];
-      if (m.rows[T.SONGS]) { L.push({ title: T.SONGS, addr: m.rows[T.SONGS], kind: 'track', icon: 'music_note' }); }
-      A.groups.forEach(function (g) { L.push({ title: g.title, addr: g.addr, kind: 'album', icon: 'album', items: g.items, count: g.count }); });
-      if (m.rows[T.PLUGIN_QOBUZ_SIMILAR_ARTISTS]) { L.push({ title: T.PLUGIN_QOBUZ_SIMILAR_ARTISTS, addr: m.rows[T.PLUGIN_QOBUZ_SIMILAR_ARTISTS], kind: 'round', icon: 'person' }); }
-      A.all = Promise.all(L.map(function (l) {
-        var d = l.addr ? readList(l.addr, LMS_BATCH_SIZE, l.kind) : Promise.resolve({ count: l.count, items: l.items });
-        return d.then(function (d) { return { title: l.title, kind: l.kind, d: d, icon: l.icon, list: l.addr ? { addr: l.addr, kind: l.kind, title: l.title, icon: l.icon } : null }; });
+    var A = ART;
+    return once(A, 'all', function () {
+      return Promise.all(artLists(A).map(function (l) {
+        return (l.addr ? readList(l.addr, LMS_BATCH_SIZE, l.kind) : Promise.resolve(l.d)).then(function (d) { return { l: l, d: d }; });
       }));
-      A.all.catch(function () { A.all = null; });
-    }
-    return A.all;
-  }
-  // A row of the artist's (Songs: five; Similar Artists: a row of tiles), read the first time it comes into view
-  function artRow(key, title, icon, kind, n) {
-    var A = ART, a = A.m.rows[title];
-    if (!a) { return ''; }
-    var opts = { icon: icon, list: { addr: a, kind: kind, title: title, icon: icon } };
-    if (A[key]) { return shelfHtml(title, A[key], opts); }
-    return lazyHtml(title, icon, function () {
-      return readList(a, n, kind).then(function (d) { A[key] = d; return shelfHtml(title, d, opts); });
     });
   }
-  function songsHtml() { return artRow('songs', T.SONGS, 'music_note', 'track', 5); }
-  function simHtml() { return artRow('sim', T.PLUGIN_QOBUZ_SIMILAR_ARTISTS, 'person', 'round', rowMax()); }
+  // One of the artist's lists as a row; Songs and Similar Artists are read the first time theirs comes into view (key).
+  function artRow(l) {
+    var A = ART, d = l.d || A[l.key];
+    if (d) { return shelfHtml(l.title, d, artOpts(l)); }
+    return lazyHtml(l.title, l.icon, function () {
+      return readList(l.addr, shelfSize(l.kind), l.kind).then(function (d) { A[l.key] = d; return shelfHtml(l.title, d, artOpts(l)); });
+    });
+  }
   // The biography in the lists' place (as an album's review): its paragraphs, Close at its foot.
   function bioHtml() {
-    return '<section class="panel rbio"><div class="ghdr rfocus" tabindex="-1"><span class="hico">' + mi('person') + '</span><span class="gt">' + esc(T.PLUGIN_QOBUZ_BIOGRAPHY) + '</span></div><div class="rtext">' +
-      paras(ART.bio).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '</div></section>' +
-      '<div class="rclose"><button class="pill" type="button" data-rclose="1">' + mi('close') + '<span>' + esc(tr('Close')) + '</span></button></div>';
+    return textPanel('panel rbio', T.PLUGIN_QOBUZ_BIOGRAPHY, 'person', ART.bio) + closeHtml();
   }
   function hasInfo(a) { return !!(a.info.desc || a.info.awards); }
   // Material's track number (its formatTrackNum): two digits, the disc's number before it when there are discs.
@@ -1543,8 +1511,6 @@
   function relHtml() {
     var it = REL.it, a = REL.a, f = a.facts;
     var artists = a.artists.length ? a.artists : [{ name: it.artist || it.sub }];
-    var me = it;
-    var r = REG.push(me) - 1;
     // the release type with the tracks and the length: "Album · 6 tracks · 36:50"
     var kind = [f.type, a.tracks ? a.tracks + ' ' + (a.tracks === 1 ? tr('track') : tr('tracks')) : '', a.tracks && f.length ? f.length.replace(/^0:/, '') : ''];
     var lines = [f.date, f.genre, kind.filter(Boolean).join(' · '), f.label && (a.labelAddr ? { html: '<span class="rpre">' + esc(T.PLUGIN_QOBUZ_LABEL + T.COLON) + '</span> <span class="rlink rlabel">' +
@@ -1560,10 +1526,10 @@
           (it.hires ? '<span class="hires">' + esc(T.PLUGIN_QOBUZ_HIRES) + '</span>' : '') +
           '</div>' +
         '<div class="rbar">' + (can ? playPills('rp', it.addr && it.addr.mat) : '') +
-          (hasInfo(a) ? '<button class="pill rinfo-btn" type="button" aria-pressed="' + S.info + '" aria-label="' + esc(tr('Review')) + '" title="' + esc(tr('Review')) + '">' + mi('info_outline') + '</button>' : '') +
+          (hasInfo(a) ? infoBtn(tr('Review')) : '') +
         '</div>' +
         '<div class="rinfo">' +
-          '<div class="rtl" data-r="' + r + '"><h2 class="rt">' + esc(it.title) + '</h2>' + menuBtn(it) + '</div>' +
+          titleHtml(it) +
           '<div class="rart">' + artists.map(function (x, i) { return '<span class="rlink" data-artist="' + i + '">' + esc(x.name) + '</span>'; }).join(', ') + '</div>' +
           lines.map(function (l) { return '<div class="rsub">' + (l.html || esc(l)) + '</div>'; }).join('') +
           (links.length ? '<div class="rsub rlinks">' + links.join(' · ') + '</div>' : '') +
@@ -1590,21 +1556,21 @@
     var showArt = tracks.some(function (t) { return t.artist && t.artist !== main; });
     // search within: the tracks it matches (title or artist), and the headings over them
     var hit = function (x) { return !S.q || matches({ title: x.title, sub: x.artist || '', addr: x.addr }); };
-    if (S.q && !tracks.some(hit)) { return '<div class="loading">' + esc(tr("Nothing matches '%1'", S.q)) + '</div>'; }
+    if (S.q && !tracks.some(hit)) { return none(); }
     var html = a.flow.map(function (x, i) {
       if (x.head) {
         var list = [];
         for (var j = i + 1; j < a.flow.length && !a.flow[j].head; j++) { list.push(a.flow[j]); }
         if (S.q && !list.some(function (y) { return y.kind === 'track' && hit(y); })) { return ''; }
-        var hd = x.addr ? { kind: x.work ? 'work' : 'disc', title: x.head, addr: x.addr } : null, plays = !!hd && canPlay(x.addr.mat), r = hd ? REG.push(hd) - 1 : -1;
-        return '<div class="rhd' + (plays ? ' rplay' : '') + '"' + (hd ? ' data-r="' + r + '"' : '') + '><span class="t">' + esc(x.head) + '</span>' +
-          (hd ? '<span class="grow"></span>' + (plays && hov(x.addr) ? '<span class="lbtns">' + hoverHtml(x.addr.mat, !view.useRecyclerForLists) + '</span>' : '') + menuBtn(hd) : '') + '</div>';
+        var hd = x.addr ? { kind: x.work ? 'work' : 'disc', title: x.head, addr: x.addr, playable: canPlay(x.addr.mat) } : null, r = hd ? REG.push(hd) - 1 : -1;
+        return '<div class="rhd' + (hd && hd.playable ? ' rplay' : '') + '"' + (hd ? ' data-r="' + r + '"' : '') + '><span class="t">' + esc(x.head) + '</span>' +
+          (hd ? '<span class="grow"></span>' + rowBtns(hd, view.useRecyclerForLists) + menuBtn(hd) : '') + '</div>';
       }
       if (!hit(x)) { return ''; }
       var t = { kind: 'track', title: x.title, sub: showArt ? x.artist : '', artist: x.artist, addr: x.addr, image: x.image, playable: canPlay(x.addr && x.addr.mat) };
       var rr = REG.push(t) - 1;
       return '<div class="trk rtrk' + (x.off ? ' off' : '') + '" data-r="' + rr + '"><span class="tnum">' + tnum(x, a.discs) + '</span><span class="tx"><span class="t">' + esc(x.title) + '</span>' +
-        (t.sub ? '<span class="s">' + esc(t.sub) + '</span>' : '') + '</span>' + (t.playable && hov(x.addr) ? '<span class="lbtns">' + hoverHtml(x.addr.mat, !view.useRecyclerForLists) + '</span>' : '') + menuBtn(t) + '</div>';
+        (t.sub ? '<span class="s">' + esc(t.sub) + '</span>' : '') + '</span>' + rowBtns(t, view.useRecyclerForLists) + menuBtn(t) + '</div>';
     }).join('');
     return '<section class="panel"><div class="tracks">' + html + '</div></section>';
   }
@@ -1643,18 +1609,17 @@
       dec.innerHTML = x.desc.text.replace(/&copy(?!;)/g, '&copy;');
       var txt = dec.value, cm = /\s*(©[^©]{1,80})$/.exec(txt), credit = cm ? cm[1].trim() : '';
       if (cm) { txt = txt.slice(0, cm.index); }
-      out += '<section class="panel"><div class="ghdr rfocus" tabindex="-1"><span class="hico">' + mi('rate_review') + '</span><span class="gt">' + esc(tr('Review')) + '</span></div><div class="rtext">' +
-        paras(txt).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + (credit ? '<p class="rcred">' + esc(credit) + '</p>' : '') + '</div></section>';
+      out += textPanel('panel', tr('Review'), 'rate_review', txt, credit);
     }
     if (x.awards && x.awards.rows && x.awards.rows.length) {
-      out += '<section class="panel"><div class="ghdr"><span class="hico">' + mi('emoji_events') + '</span><span class="gt">' + esc(T.PLUGIN_QOBUZ_AWARDS) + '</span><span class="n">' + x.awards.rows.length + '</span></div><div class="tracks">' +
+      out += '<section class="panel">' + head(T.PLUGIN_QOBUZ_AWARDS, x.awards.rows.length, null, null, 'emoji_events') + '<div class="tracks">' +
         x.awards.rows.map(function (w) {
           var m = /^(.*?) - (.*)$/.exec(w);
           return '<div class="trk rawd"><span class="tx"><span class="t">' + esc(m ? m[2] : w) + '</span>' + (m ? '<span class="s">' + esc(m[1]) + '</span>' : '') + '</span></div>';
         }).join('') + '</div></section>';
     }
     // At the foot of the review: Close, back to the album.
-    return out + '<div class="rclose"><button class="pill" type="button" data-rclose="1">' + mi('close') + '<span>' + esc(tr('Close')) + '</span></button></div>';
+    return out + closeHtml();
   }
   // The view fits the page's frame: wide, the cover, its pills and its facts down the side (at most 40% of the width), the
   // tracks scrolling in their own panel; upright, the cover centred (at most 360px, under half the frame), sized from the
@@ -1675,35 +1640,35 @@
     // the frame holds over a fact block, less the gap above the pills (as upright), so they sit on a track row; the gap
     // under them is the gap above.
     var w = wide ? Math.max(4, Math.round(Math.min(W * 0.4, H - 16 - REL_FACTS) / ROW) - 3) * ROW - BAR_GAP : Math.min(360, Math.round(H * 0.45), side.clientWidth);
-    R.style.setProperty('--rcw', w + 'px');
+    var cover = function (n) { w = n; R.style.setProperty('--rcw', n + 'px'); };
+    cover(w);
     var bar = side.querySelector('.rbar'), last = side.querySelector('.rinfo').lastElementChild, art = rel.classList.contains('art');
-    var pills = function () { bar.classList.remove('ic'); bar.classList.toggle('ic', bar.scrollWidth > bar.clientWidth + 1); };
+    // the pills' width in a row, as icons or with their words (page.css .rside > .rbar gap: 8)
+    var pillsWidth = function (icons) { bar.classList.toggle('ic', icons); return [].reduce.call(bar.children, function (n, x) { return n + x.offsetWidth + 8; }, -8); };
     if (wide) {
-      // never narrower than its pills as icons (a short frame); an album's in whole rows, as above
       // never narrower than its pills WITH their words (desktop's look) while the frame still holds the cover over the facts
-      bar.classList.remove('ic');
-      var words = [].reduce.call(bar.children, function (n, x) { return n + x.offsetWidth + 8; }, -8);
+      var words = pillsWidth(false);
       var room = Math.floor((H - 16 - REL_FACTS) / ROW) * ROW - BAR_GAP, wr = Math.ceil((words + BAR_GAP) / ROW) * ROW - BAR_GAP;
-      if (w < wr && wr <= room) { w = wr; R.style.setProperty('--rcw', w + 'px'); }
-      bar.classList.add('ic');
-      var need = [].reduce.call(bar.children, function (n, x) { return n + x.offsetWidth + 8; }, -8);   // page.css .rside > .rbar gap
-      if (w < need) { w = art ? need : Math.ceil((need + BAR_GAP) / ROW) * ROW - BAR_GAP; R.style.setProperty('--rcw', w + 'px'); }
+      if (w < wr && wr <= room) { cover(wr); }
+      // never narrower than its pills as icons (a short frame); an album's in whole rows, as above
+      var need = pillsWidth(true);
+      if (w < need) { cover(art ? need : Math.ceil((need + BAR_GAP) / ROW) * ROW - BAR_GAP); }
       // an artist: its side (name, counts, the latest release) is longer than an album's facts: the photo gives up
       // what would run past the frame's foot, down to its pills' width; shorter still, the latest release heads the lists
       var lat = art && rel.querySelector('.rlatest');
       if (lat && lat.parentNode !== side.querySelector('.rinfo')) { side.querySelector('.rinfo').appendChild(lat); }
       var over = lat ? lat.getBoundingClientRect().bottom - rel.getBoundingClientRect().top - (H - 16) : 0;
-      if (over > 0 && w - Math.ceil(over) >= need) { R.style.setProperty('--rcw', (w - Math.ceil(over)) + 'px'); }
+      if (over > 0 && w - Math.ceil(over) >= need) { cover(w - Math.ceil(over)); }
       else if (over > 0) { rel.querySelector('.rmain').insertBefore(lat, rel.querySelector('.rlist')); }
     } else {
       var lt = art && rel.querySelector('.rmain > .rlatest');
       if (lt) { side.querySelector('.rinfo').appendChild(lt); }
       // upright too: the cover as wide as its pills WITH their words (desktop's look) where the side holds them; else icons
-      bar.classList.remove('ic');
-      var wd = [].reduce.call(bar.children, function (n, x) { return n + x.offsetWidth + 8; }, -8);
-      if (w < wd && wd <= side.clientWidth) { w = wd; R.style.setProperty('--rcw', w + 'px'); }
+      var wd = pillsWidth(false);
+      if (w < wd && wd <= side.clientWidth) { cover(wd); }
     }
-    pills();
+    bar.classList.remove('ic');
+    bar.classList.toggle('ic', bar.scrollWidth > bar.clientWidth + 1);
     // Wide: the list ends on the track row level with the facts' last line (an artist's lists: the frame's height).
     var list = rel.querySelector('.rlist');
     if (art) { R.style.setProperty('--rlh', 'none'); return; }
@@ -1712,7 +1677,6 @@
     R.style.setProperty('--rlh', (Math.floor(((lr.top + lr.bottom) / 2 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
   }
   var ROW = 47, REL_FACTS = 218, BAR_GAP = 8;   // BAR_GAP: page.css .rside > .rbar margin-top
-  // DSC's ⓘ: the review in the tracks' place (focused, nothing moves); Close at its foot returns to the album as it was.
   // ⓘ: the review (an artist's biography) in the lists' place, brought into view; Close puts the page back where it was.
   var infoAt = null;
   function toggleInfo() {
@@ -1726,7 +1690,7 @@
       if (my !== S || my.info !== on || !R) { return; }   // another step, or ⓘ tapped again, meanwhile
       var m = R.querySelector('.qmain .rlist');
       if (!m) { return; }
-      m.innerHTML = art ? artMain() : relMain(); m.scrollTop = 0; paintSvgs(m); settle();
+      fill(m, art ? artMain() : relMain()); m.scrollTop = 0;
       if (art && !on && (S.q || S.sort !== 'qobuz')) { artFilter(); }
       m.classList.toggle('bio', art && on);
       if (on) {
@@ -1752,8 +1716,8 @@
   }
 
   // ------------------------------------------------------------------ the page's choosers
-  // The choosers: a button showing what is chosen; it opens a list of every choice, the current one ticked. Three: the genre
-  // filter (Discover and its lists), the Playlists category, the sort.
+  // The choosers: a button showing what is chosen; it opens a list of every choice, the current one ticked
+  // (which there are: showChooser).
   function menuEl() { return R.querySelector('.qmenu'); }
   function placeList(btn, right) {
     var m = menuEl(), r = btn.getBoundingClientRect(), w = m.offsetWidth;
@@ -1764,8 +1728,8 @@
     var on = m.querySelector('[aria-selected="true"]');
     m.scrollTop = on ? on.offsetTop - m.clientHeight / 2 + on.offsetHeight / 2 : 0;
   }
-  function optHtml(i, name, on, extra) {
-    return '<div class="mitem" role="option" tabindex="-1" data-i="' + i + '" aria-selected="' + on + '"' + (extra || '') + '><span class="mi chk">check</span><span class="mt2">' + esc(name) + '</span></div>';
+  function optHtml(i, name, on) {
+    return '<div class="mitem" role="option" tabindex="-1" data-i="' + i + '" aria-selected="' + on + '"><span class="mi chk">check</span><span class="mt2">' + esc(name) + '</span></div>';
   }
   // A step's tools in Material's ⋮: search within, the sort (where it has more than one), a Qobuz list's genre, the view.
   function moreHtml() {
@@ -1811,7 +1775,7 @@
     var a = REL.a;
     if (a.info.book) { openWebLink({ weblink: a.info.book, title: T.PLUGIN_QOBUZ_BOOKLET }); return; }
     // read, then opened or shown: Material's way for a menu it has to read (browseItemMenu: no other check)
-    items(a.info.goodies.tag, 0, LMS_BATCH_SIZE, a.info.goodies.id).then(function (r) {
+    menuAt(a.info.goodies).then(function (r) {
       GOODIES = r.rows.filter(function (y) { return y.weblink; }).map(function (y) { return { weblink: y.weblink, title: String(y.text || '') }; });
       if (GOODIES.length === 1) { openWebLink(GOODIES[0]); return; }
       if (!GOODIES.length || !R) { return; }
@@ -1855,10 +1819,9 @@
     showChooser('g', optHtml(-1, tr('All genres'), S.genre < 0) + (GNAMES || []).map(function (g, i) { return optHtml(i, g, S.genre === i); }).join(''), btn, false);
   }
   function closeChooser() {
-    var m = menuEl(), was = !!(m && !m.hidden);
-    if (was) { m.hidden = true; menuShown(m.getAttribute('data-mode'), false); }
+    var m = menuEl();
+    if (!m.hidden) { m.hidden = true; menuShown(m.getAttribute('data-mode'), false); }
     R.querySelectorAll('.pick[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
-    return was;
   }
   // The recent searches under the search field, one of Material's menus while they show.
   function recentShown(on) {
@@ -1866,10 +1829,9 @@
     menuShown('recent', on);
   }
   function closeMenus() {
-    if (!R) { return false; }
-    var was = closeChooser();
-    if (!R.querySelector('.qrecent').hidden) { recentShown(false); was = true; }
-    return was;
+    if (!R) { return; }
+    closeChooser();
+    recentShown(false);
   }
   // The page's menus are Material's menus while they show (store.js menuVisible, as each of Material's own menus tells it,
   // under a name of its own): in its visibleMenus, so Material's own taps, Back and Home leave the step be while one shows
@@ -1953,7 +1915,7 @@
     if (!w || (!force && R.getRootNode().activeElement === w.querySelector('input'))) { return; }
     w.classList.remove('open');
     markMore();
-    w.querySelector('.wclr').hidden = !S.q;
+    markClear();
   }
   // Back with one of the page's fields open (as Material's Back with its search within open: browseGoBack): the field
   // closes, and that is all.
@@ -1971,7 +1933,7 @@
   }
   function openSearch(on) {
     var qs = R.querySelector('.qsearch');
-    if (!on) { if (qs.classList.contains('open')) { qs.classList.remove('open'); if (!R.querySelector('.qrecent').hidden) { recentShown(false); } } return; }
+    if (!on) { if (qs.classList.contains('open')) { qs.classList.remove('open'); recentShown(false); } return; }
     qs.classList.add('open');
     qs.querySelector('.clr').hidden = false;
     qs.querySelector('input').focus();
@@ -1983,7 +1945,7 @@
     if (!term) { return; }
     closeMenus();
     R.querySelector('.qsearch input').blur();
-    reading(view.current, SM || searchMenu(), function (rs) {
+    reading(view.current, OPEN.search || searchMenu(), function (rs) {
       var ns = rs.filter(function (r) { return r.type === 'search'; })[0];
       if (!ns || !ns.addr || !ns.addr.mat) { throw new Error('Qobuz: no new search'); }
       var item = Object.assign({}, ns.addr.mat);
@@ -2017,7 +1979,7 @@
       if (e.target.closest('.within')) { S.q = e.target.value; qChanged(); return; }
       if (e.target.closest('.qsearch')) {
         R.querySelector('.qsearch .clr').hidden = !e.target.value && !R.querySelector('.qsearch').classList.contains('open');
-        if (e.target.value) { if (!R.querySelector('.qrecent').hidden) { recentShown(false); } } else { showRecent(); }
+        if (e.target.value) { recentShown(false); } else { showRecent(); }
       }
     });
     R.addEventListener('focusin', function (e) { if (e.target.matches('.qsearch input') && !e.target.value) { showRecent(); } });
@@ -2076,7 +2038,7 @@
     if (tm) { e.stopPropagation(); itemMenu(itemAt(tm.closest('[data-r]')), e); return; }
     var ha = t.closest('[data-act]');
     if (ha) { act(itemAt(ha.closest('[data-r]')), ha.getAttribute('data-act'), e); return; }
-    // The release view: its pills, its review, its rows (Credits, the label, Qobuz's favourite, an artist)
+    // The release view: its pills, its review, its links (Credits, the label, Qobuz's page, the booklet, an artist)
     var rp = t.closest('[data-rp]');
     if (rp) { if (!menuOpen()) { act(REL.it.addr, rp.getAttribute('data-rp'), e); } return; }
     if (t.closest('.rinfo-btn') || t.closest('[data-rclose]')) { if (!menuOpen()) { toggleInfo(); } return; }
@@ -2125,7 +2087,7 @@
   var seq = 0;   // a redraw of the step on view (a genre, a tab, a resize): the latest one draws (as Material's nextReqId)
   // A step drawn as Material moves between its pages: what is on view stays (the item tapped on Material's grey card) while
   // Material reads the next step; then the step is shown at once, the page's own reads for it under its loading line.
-  var TITLE = 'Qobuz';   // the Qobuz menu's own title: the trail's first step
+  var TITLE = 'Qobuz';   // the bar's title at the page's start
   function render(scrollTo) {
     if (!R) { return; }
     var my = ++seq, page = S.page, main = R.querySelector('.qmain');
@@ -2193,6 +2155,11 @@
     // Material's title: this step's name alone (a list's count by it), Qobuz at the page's start; Back steps back.
     R.querySelector('.qtt').innerHTML = '<span class="cur">' + esc(S !== REC.get(opened) || (page === 'release' && S.rel.shelf) ? stepName(S) : TITLE) + '</span>' +
       (page === 'list' && CUR ? '<span class="n">' + CUR.d.count + '</span>' : '');
+  }
+  // New content put in a part of the page, its rows and covers watched (settle).
+  function fill(el, html) {
+    el.innerHTML = html;
+    settle();
   }
   function settle() {
     R.querySelectorAll('.qmain .panel.lazy:not([data-w])').forEach(function (p) {

@@ -8,7 +8,7 @@
 
 <module>Plugins::QobuzBrowser::Plugin</module>
 
-<version>0.1.8</version>
+<version>0.1.9</version>
 
 <description>PLUGIN_QOBUZBROWSER_DESC</description>
 
