@@ -1,8 +1,9 @@
 package Plugins::QobuzBrowser::Plugin;
 
 # Qobuz Browser: the Qobuz plugin's catalogue as a page inside Material Skin (6.5.1+). Every Qobuz read is the Qobuz
-# plugin's own (its `qobuz items` menus, its login, its cache): this plugin only gives Material the page (page.js), its
-# own app entry that opens it, and Home shelves whose taps open it. Tapping Qobuz itself still gives the Qobuz menu.
+# plugin's own (its `qobuz items` menus, its login, its cache), but for lists in chosen genres (HomeExtras.pm): this plugin
+# only gives Material the page (page.js), its own app entry that opens it, and Home shelves whose taps open it. Tapping
+# Qobuz itself still gives the Qobuz menu.
 
 use strict;
 use base qw(Slim::Plugin::OPMLBased);
@@ -59,9 +60,12 @@ sub postinitPlugin {
 	}
 }
 
-# What Material shows under the page, and every other skin or app shows instead of it: why there is no page.
+# What Material shows under the page, and every other skin or app shows instead of it: why there is no page. Asked for
+# genres (by the page only): Qobuz's playlists in them.
 sub handleFeed {
-	my ($client, $cb) = @_;
+	my ($client, $cb, $args) = @_;
+
+	return Plugins::QobuzBrowser::HomeBase::genrePlaylists($client, $cb, $args) if $args->{params}->{genres};
 
 	my $why = Slim::Utils::PluginManager->isEnabled('Plugins::Qobuz::Plugin') ? 'PLUGIN_QOBUZBROWSER_NEEDS_MATERIAL' : 'PLUGIN_QOBUZBROWSER_NEEDS_QOBUZ';
 

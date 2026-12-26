@@ -329,8 +329,8 @@
 /* the ⋮ beside the title adds no height: the artist sits under the title */
 .rtl .tmenu { position: static; visibility: visible; flex: 0 0 auto; margin: -6px -6px -6px 0; }
 .rart { color: var(--active); line-height: 1.6; margin-bottom: 10px; }
-.rlink { cursor: pointer; }
-.qroot:not(.touch) .rlink:hover { text-decoration: underline; }
+.rlink { cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+.qroot:not(.touch) .rlink:hover { text-decoration-color: currentColor; }
 .rsub { font-size: var(--std); opacity: var(--sub-op); line-height: 1.6; }
 /* The links under the facts (Credits, Qobuz, the booklet) and the label's name: the artist line's colour; "Music Label:" dimmed. */
 .rsub.rlinks, .rsub .rlabel { opacity: 1; color: var(--active); }

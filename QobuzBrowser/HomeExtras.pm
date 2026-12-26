@@ -2,9 +2,10 @@ package Plugins::QobuzBrowser::HomeExtras;
 
 # Material Skin Home shelves for the Qobuz page: the four lists of the page's Discover, read through the Qobuz plugin's
 # own feed exactly as its own shelves are (plugin-Qobuz HomeExtras.pm: menu "home_heroes_<list>", the same reads and
-# cache). Each shelf has its own tag (QobuzBrowserExtras<list>), so a tap on one of its tiles reaches Material as that
-# tag's command, which the page catches to open the album itself. Material draws the shelves in its own look; their
-# titles are the Qobuz plugin's own strings (every language it has), told apart from its shelves by this plugin's icon.
+# cache); in chosen genres, asked for here (genreAlbums). Each shelf has its own tag (QobuzBrowserExtras<list>), so a tap
+# on one of its tiles reaches Material as that tag's command, which the page catches to open the album itself. Material
+# draws the shelves in its own look; their titles are the Qobuz plugin's own strings (every language it has), told apart
+# from its shelves by this plugin's icon.
 
 use strict;
 
@@ -49,9 +50,65 @@ sub initPlugin {
 sub handleFeed {
 	my ($list, $client, $cb, $args) = @_;
 
+	my $genres = $args->{params}->{genres};
+	return genreAlbums($list, $client, $cb, $genres) if defined $genres;
+
 	$args->{params}->{menu} = "home_heroes_${list}";
 
 	Plugins::Qobuz::Plugin::handleFeed($client, $cb, $args);
+}
+
+# Qobuz's ids for genres given by name ("Jazz|Electronic"), passed on to $then ("80,64"); none found: an empty list.
+sub genreIds {
+	my ($client, $cb, $genres, $then) = @_;
+
+	my %want = map { $_ => 1 } split(/\|/, $genres);
+
+	Plugins::Qobuz::Plugin::getAPIHandler($client)->getGenres(sub {
+		my $all = shift;
+		my $ids = join(',', map { $_->{id} } grep { $want{$_->{name}} } @{$all->{genres}->{items} || []});
+		$ids ? $then->($ids) : $cb->({ items => [] });
+	});
+}
+
+# Qobuz's playlists in genres: the Qobuz plugin's own list, which passes on several ids.
+sub genrePlaylists {
+	my ($client, $cb, $args) = @_;
+
+	my $genres = $args->{params}->{genres};
+
+	genreIds($client, $cb, $genres, sub {
+		my $ids = shift;
+		Plugins::Qobuz::Plugin::QobuzPublicPlaylists($client, sub {
+			my $feed = shift;
+			$cb->({ %$feed, query => { genres => $genres } });
+		}, $args, { genreId => $ids });
+	});
+}
+
+# A list in genres. The Qobuz plugin's getFeaturedAlbums can only ask for one, so its request is made here with genre_ids.
+sub genreAlbums {
+	my ($list, $client, $cb, $genres) = @_;
+
+	genreIds($client, $cb, $genres, sub {
+		my $ids = shift;
+
+		Plugins::Qobuz::Plugin::getAPIHandler($client)->_get('album/getFeatured', sub {
+			my $result = shift;
+			my $albums = Plugins::Qobuz::API::Common::_precacheAlbum($result->{albums}->{items}) || [];
+
+			# query: LMS adds the genres to every row's commands, so a row opens from this same list
+			$cb->({
+				items => [ map { Plugins::Qobuz::Plugin::_albumItem($client, $_) } @$albums ],
+				query => { genres => $genres },
+			});
+		}, {
+			type      => $list,
+			genre_ids => $ids,
+			limit     => Plugins::Qobuz::API::Common::QOBUZ_DEFAULT_LIMIT(),
+			_ttl      => Plugins::Qobuz::API::Common::QOBUZ_EDITORIAL_EXPIRY(),
+		});
+	});
 }
 
 # A tile with no cover: the Qobuz icon, as on Qobuz's own shelves.
