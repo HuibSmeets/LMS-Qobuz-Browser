@@ -1132,6 +1132,15 @@
     var years = d.items.some(function (x) { return x.year; });
     return s.filter(function (k) { return years || (k !== 'new' && k !== 'old'); });
   }
+  // The sort kept for a list of releases, as Material keeps its own (commandAlbumSortKey): one a section, one for every
+  // artist's releases (ART_RELS), one for every label's; none for search results, as Material sorts none.
+  var ART_RELS = { type: 'art', kind: 'album' };
+  function sortKey(l) {
+    var k = listKind(l);
+    return (k === 'album' || k === 'mixed') && l.type !== 'res' ? 'qobuzbrowser-sort-' + l.type + (l.key ? '-' + l.key : '') : '';
+  }
+  // read when a list is opened (Material's getAlbumSort)
+  function keptSort(l) { var k = sortKey(l); return k ? getLocalStorageVal(k, 'qobuz') : ''; }
   // The list's own row (its address, its Material item), in a genre (the step's by default). A Home list has none.
   function listTarget(l, genre) {
     if (genre === undefined) { genre = S.genre; }
@@ -1180,9 +1189,9 @@
   function xmoreBtn() {
     return '<button class="pick ib xmore" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(tr('More')) + '" title="' + esc(tr('More')) + '">' + mi('more_vert') + '</button>';
   }
-  // the sorts this step offers: a list's (by its kind), an artist's (its releases by year; Songs and Similar Artists by name only)
+  // the sorts this step offers: a list's (by its kind), an artist's (its releases'; Songs and Similar Artists by name only)
   function sortsNow() {
-    if (S.page === 'artist') { return ART && ART.groups.some(function (g) { return g.items.some(function (x) { return x.year; }); }) ? ['qobuz', 'alpha', 'new', 'old'] : ['qobuz', 'alpha']; }
+    if (S.page === 'artist') { return listSorts(ART_RELS, { items: ART ? [].concat.apply([], ART.groups.map(function (g) { return g.items; })) : [] }); }
     return S.page === 'list' && CUR ? CUR.sorts : [];
   }
   // Material's grid or list for the list on view: its own setting for the step (browseHandleListResponse sets it, per list
@@ -1262,7 +1271,7 @@
 
   // ---- An artist: the plugin's artist menu (Releases, under its Albums / EPs / Singles headings when the plugin groups
   // them; Songs; Biography; Similar Artists; its Qobuz favourite row), read once; each list read at what it shows.
-  function openArtist(it, ev) { tap(it.addr, { page: 'artist', art: { it: it }, sort: 'qobuz' }, ev); }
+  function openArtist(it, ev) { tap(it.addr, { page: 'artist', art: { it: it }, sort: keptSort(ART_RELS) }, ev); }
   // An album's Credits on a page of their own (Material's read of its Credits row): the plugin's rows ("Name: roles") as a
   // shelf of people. A person is the plugin's search row for the name (Releases, Artists, Songs): Qobuz gives credits as
   // names, no artist. A tap opens the album's own artist of that name (its "Artist:" row, the real one; no read), else the
@@ -1367,7 +1376,8 @@
       return (rel ? releaseGroups(rel) : Promise.resolve([])).then(function (groups) {
         if (my !== S) { return ''; }   // another step is on view: this answer is dropped (Material's isCurrentReq)
         var was = S.ART && S.ART.it === it ? S.ART : {};   // the step's, drawn again (Back, a resize)
-        ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, bio: was.bio !== undefined ? was.bio : null, latest: latestOf(groups) };
+        ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, songsAll: was.songsAll, simAll: was.simAll, bio: was.bio !== undefined ? was.bio : null, latest: latestOf(groups) };
+        if (sortsNow().indexOf(S.sort) < 0) { S.sort = 'qobuz'; }
         return (S.info && m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? loadBio(ART) : Promise.resolve()).then(artistHtml);
       });
     });
@@ -1429,7 +1439,7 @@
     add('sim', T.PLUGIN_QOBUZ_SIMILAR_ARTISTS, 'round', 'person');
     return L;
   }
-  function artOpts(l) { return { icon: l.icon, list: l.addr ? { addr: l.addr, kind: l.kind, title: l.title, icon: l.icon } : null }; }
+  function artOpts(l) { return { icon: l.icon, list: l.addr ? { type: 'art', addr: l.addr, kind: l.kind, title: l.title, icon: l.icon } : null }; }
   function artMain() {
     var A = ART;
     if (S.info && A.bio !== null) { return bioHtml() + artLists(A).filter(function (l) { return l.key === 'sim'; }).map(artRow).join(''); }
@@ -1443,12 +1453,11 @@
     var A = ART, my = ++artSeq, list = R.querySelector('.qmain .rlist');
     markClear();
     if (!A || !list || (S.info && A.bio !== null)) { return; }
-    if (!S.q && S.sort === 'qobuz') { fill(list, artMain()); return; }
+    if (!S.q) { fill(list, artMain()); return; }
     artAll().then(function (all) {
       if (my !== artSeq || ART !== A || !list.isConnected) { return; }
       var h = all.map(function (x) {
-        var hit = x.d.items.filter(matches);
-        if (x.l.kind === 'album' || S.sort === 'alpha') { hit = sorted(hit); }
+        var hit = artSorted(x.l, x.d.items.filter(matches));
         return hit.length ? shelfHtml(x.l.title, { count: hit.length, items: hit }, artOpts(x.l)) : '';
       }).join('');
       fill(list, h || none());
@@ -1463,12 +1472,16 @@
       }));
     });
   }
-  // One of the artist's lists as a row; Songs and Similar Artists are read the first time theirs comes into view (key).
+  // the artist's sort: its releases; Songs and Similar Artists only by name
+  function artSorted(l, items) { return l.kind === 'album' || S.sort === 'alpha' ? sorted(items) : items; }
+  // One of the artist's lists as a row, sorted; Songs and Similar Artists are read the first time theirs comes into view
+  // (key), whole when sorted by name.
   function artRow(l) {
-    var A = ART, d = l.d || A[l.key];
-    if (d) { return shelfHtml(l.title, d, artOpts(l)); }
+    var A = ART, whole = S.sort === 'alpha', key = l.key + (whole ? 'All' : ''), d = l.d || A[key];
+    var row = function (d) { return shelfHtml(l.title, { count: d.count, items: artSorted(l, d.items) }, artOpts(l)); };
+    if (d) { return row(d); }
     return lazyHtml(l.title, l.icon, function () {
-      return readList(l.addr, shelfSize(l.kind), l.kind).then(function (d) { A[l.key] = d; return shelfHtml(l.title, d, artOpts(l)); });
+      return readList(l.addr, whole ? LMS_BATCH_SIZE : shelfSize(l.kind), l.kind).then(function (d) { A[key] = d; return row(d); });
     });
   }
   // The biography in the lists' place (as an album's review): its paragraphs, Close at its foot.
@@ -1683,7 +1696,7 @@
       var m = R.querySelector('.qmain .rlist');
       if (!m) { return; }
       fill(m, art ? artMain() : relMain()); m.scrollTop = 0;
-      if (art && !on && (S.q || S.sort !== 'qobuz')) { artFilter(); }
+      if (art && !on && S.q) { artFilter(); }
       m.classList.toggle('bio', art && on);
       if (on) {
         // its head at the top of the page's frame (under the bar where one shows); wide, where it is already, nothing moves
@@ -1914,8 +1927,11 @@
   function genreLabel() {
     return S.genre ? S.genre.split('|').join(', ') : tr('All genres');
   }
+  // A sort picked: kept for this kind of list (Material's setAlbumSort), then the list drawn in it.
   function pickSort(i) {
+    var k = sortKey(S.page === 'artist' ? ART_RELS : S.list);
     S.sort = sortsNow()[i];
+    if (k) { setLocalStorageVal(k, S.sort); }
     closeMenus();
     qChanged();
     scroller().scrollTop = 0;
@@ -2077,7 +2093,7 @@
     var more = t.closest('.more[data-more]');
     if (more) {
       var l = MORE[Number(more.getAttribute('data-more'))];
-      openList(listTarget(l), { page: 'list', list: l, sort: S.page === 'artist' ? S.sort : '', q: S.page === 'artist' ? S.q : '' }, e);
+      openList(listTarget(l), { page: 'list', list: l, sort: keptSort(l) || (S.page === 'artist' && S.sort === 'alpha' ? S.sort : ''), q: S.page === 'artist' ? S.q : '' }, e);
       return;
     }
     if (t.closest('.wclr') && !S.q) { e.preventDefault(); closeWithin(true); return; }
@@ -2092,7 +2108,8 @@
     if (t.closest('.rinfo-btn') || t.closest('[data-rclose]')) { if (!menuOpen()) { toggleInfo(); } return; }
     if (t.closest('.rcredits')) { tap(REL.a.info.cred, { page: 'credits', cred: { it: REL.it, artists: REL.a.artists, tracks: REL.a.tracks } }, e); return; }
     if (t.closest('.rlabel')) {
-      tap(REL.a.labelAddr, { page: 'list', list: { addr: REL.a.labelAddr, kind: 'album', title: REL.a.facts.label, icon: 'album' }, sort: '', q: '' }, e);
+      var lab = { type: 'lab', addr: REL.a.labelAddr, kind: 'album', title: REL.a.facts.label, icon: 'album' };
+      tap(REL.a.labelAddr, { page: 'list', list: lab, sort: keptSort(lab), q: '' }, e);
       return;
     }
     if (t.closest('.rqobuz')) { if (!tapWaits()) { openWebLink({ weblink: qobuzAlbum(REL.it), title: REL.it.title }); } return; }
@@ -2165,7 +2182,7 @@
       if (document.fonts) { document.fonts.ready.then(function () { if (my === seq) { sizeRel(); } }); }
       scroller().scrollTop = scrollTo || 0;
       settle();
-      if (page === 'artist' && (S.q || S.sort !== 'qobuz')) { artFilter(scrollTo); }
+      if (page === 'artist' && S.q) { artFilter(scrollTo); }
       R.setAttribute('data-ready', '1');
     }).catch(function (e) {
       if (my !== seq || !R) { return; }
