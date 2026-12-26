@@ -1507,6 +1507,7 @@
       var it = rel.it;
       var keepInfo = S.REL && S.REL.it === it ? S.REL.info : null;   // the step's, drawn again
       REL = S.REL = { it: it, a: a, info: keepInfo };
+      if (a.info.goodies) { rowsOf(a.info.goodies); }   // read now, for openBooklet
       return (S.info && hasInfo(a) ? loadInfo(REL) : Promise.resolve()).then(relHtml);
     });
   }
@@ -1780,14 +1781,14 @@
     placeList(btn, right);
   }
   // The album's booklet: its PDF opened as Material opens the plugin's row (openWebLink); Qobuz Goodies: the plugin's list of
-  // them, read on the tap, one opened straight away, more as a menu.
+  // them, one opened straight away, more as a menu. The list is read as the album opens (release): Safari blocks a PDF
+  // opened after a read made on the tap.
   var GOODIES = [];
   function openBooklet(btn) {
     var a = REL.a;
     if (a.info.book) { openWebLink({ weblink: a.info.book, title: T.PLUGIN_QOBUZ_BOOKLET }); return; }
-    // read, then opened or shown: Material's way for a menu it has to read (browseItemMenu: no other check)
-    menuAt(a.info.goodies).then(function (r) {
-      GOODIES = r.rows.filter(function (y) { return y.weblink; }).map(function (y) { return { weblink: y.weblink, title: String(y.text || '') }; });
+    rowsOf(a.info.goodies).then(function (rows) {
+      GOODIES = rows.filter(function (y) { return y.weblink; }).map(function (y) { return { weblink: y.weblink, title: String(y.text || '') }; });
       if (GOODIES.length === 1) { openWebLink(GOODIES[0]); return; }
       if (!GOODIES.length || !R) { return; }
       showChooser('b', GOODIES.map(function (g, i) { return optHtml(i, g.title, false); }).join(''), btn, false);
