@@ -209,7 +209,7 @@
    at 64px (the title in the standard size, the subtitle in the small one at 0.7), the ⋮ at the right. */
 .tracks { padding: 0 0 4px; }
 .trk { display: flex; align-items: center; gap: 11px; height: 47px; padding: 0 4px 0 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
-.trk:last-child { border-bottom: 0; }
+.trk:last-child, .rhd:last-child { border-bottom: 0; }
 .qroot:not(.touch) .trk:hover { background: var(--hover); }
 .trk img { width: 45px; height: 45px; border-radius: var(--lr); object-fit: cover; flex: 0 0 auto; background: var(--hover); }
 .trk.round img, .trk.round .ph { border-radius: 50%; }
@@ -370,7 +370,7 @@
 /* A disc or a composition that plays: Material's header row that plays (its hover buttons and its ⋮ on the row pointed at
    with a mouse; on a touch screen the ⋮ always). */
 .rhd.rplay .lbtns { margin-right: 4px; }
-.qroot:not(.touch) .rhd.rplay:hover { background: var(--hover); }
+.qroot:not(.touch) .rhd.rplay:hover { background: var(--hover); cursor: pointer; }
 .qroot:not(.touch) .rhd.rplay:hover .lbtns, .qroot:not(.touch) .rhd.rplay:hover .tmenu { visibility: visible; }
 .rtext { padding: 4px 16px 12px; line-height: 1.6; }
 .rtext p { margin: 8px 0; }

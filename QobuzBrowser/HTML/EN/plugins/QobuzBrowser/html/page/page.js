@@ -349,7 +349,7 @@
 
   // ------------------------------------------------------------------ the plugin's menus
   // The server's words for the plugin's rows (its menus are in them), once.
-  var TOKENS = ['SEARCH', 'GENRES', 'ARTISTS', 'SONGS', 'PLAYLISTS', 'DISC', 'ARTIST', 'GENRE', 'COLON', 'DESCRIPTION', 'ALBUMLENGTH',
+  var TOKENS = ['PLUGIN_QOBUZ_NOT_RELEASED', 'SEARCH', 'GENRES', 'ARTISTS', 'SONGS', 'PLAYLISTS', 'DISC', 'ARTIST', 'GENRE', 'COLON', 'DESCRIPTION', 'ALBUMLENGTH',
     'PLUGIN_QOBUZ_RELEASES', 'PLUGIN_QOBUZ_USERPURCHASES', 'PLUGIN_QOBUZ_USER_FAVORITES', 'PLUGIN_QOBUZ_USERPLAYLISTS',
     'PLUGIN_QOBUZ_PUBLICPLAYLISTS', 'PLUGIN_QOBUZ_BESTSELLERS', 'PLUGIN_QOBUZ_NEW_RELEASES', 'PLUGIN_QOBUZ_PRESS',
     'PLUGIN_QOBUZ_EDITOR_PICKS', 'PLUGIN_QOBUZ_HIRES', 'PLUGIN_QOBUZ_RELEASE_TYPE', 'PLUGIN_QOBUZ_RELEASED_AT', 'PLUGIN_QOBUZ_LABEL',
@@ -651,16 +651,20 @@
           return;
         }
       }
-      if (!inTracks || t === '--------') { return; }
-      if (x.type === 'playlist' && starts(t, T.DISC + ' ')) { disc++; n = 0; a.flow.push({ head: t, disc: true, addr: me }); return; }
-      // A work's own row (the plugin lists them as playlists): its heading plays the composition through it.
-      if (x.type === 'playlist') { works[t] = me; return; }
+      if (!inTracks) { return; }
+      if (t === '--------') { a.flow.push({}); return; }   // the plugin's line where a work ends: not drawn
+      if (x.type === 'playlist' && starts(t, T.DISC + ' ')) { disc++; n = 0; a.flow.push({ head: t, addr: me }); return; }
+      // A composition's own row (the plugin lists them as playlists), where Qobuz's Work playlist position puts it: before
+      // the tracks, after them, or as the heading over its tracks. A text heading of its name plays it too.
+      if (x.type === 'playlist') { works[t] = me; a.flow.push({ head: t, addr: me }); return; }
       // The plugin's headings in the tracks (a work's title, its notices: not released yet, not available) are its text
-      // rows; any other row there is a track Qobuz won't stream (its "* " row, the notice under it): drawn, not played.
-      if (x.type !== 'text') { track(true); return; }
-      a.flow.push({ head: t });
+      // rows, or a work's title with nothing to play (no artist line); any other row there is a track Qobuz won't
+      // stream (its "* " row, the notice under it): drawn, not played.
+      if (x.type !== 'text' && lines.length > 1) { track(true); return; }
+      a.flow.push({ head: t, text: x.type === 'text' });
+      if (starts(t, T.PLUGIN_QOBUZ_NOT_RELEASED)) { a.flow.push({}); }   // a notice has no tracks of its own
     });
-    a.flow.forEach(function (f) { if (f.head && works[f.head]) { f.work = true; f.addr = works[f.head]; } });
+    a.flow.forEach(function (f) { if (f.text) { f.addr = works[f.head]; } });
     a.discs = disc;
     return a;
   }
@@ -1552,7 +1556,8 @@
     var a = REL.a, it = REL.it;
     if (S.info && hasInfo(a) && REL.info) { return relInfo(); }
     // The tracks: Material's album rows (the number where the cover would be); an artist line on every track or none (none
-    // when each is the album's artist). Disc and work headings as headers; one that plays has the plays and a ⋮.
+    // when each is the album's artist). Disc and work headings as in Material's own library: each
+    // plays, and a tap opens its menu. Where Qobuz gives a work's heading nothing to play, it plays its one track, or the album.
     var main = (a.artists[0] && a.artists[0].name) || it.artist || '';
     var suffix = ' - ' + it.title;
     var tracks = a.flow.filter(function (x) { return x.kind === 'track'; });
@@ -1565,13 +1570,15 @@
     var html = a.flow.map(function (x, i) {
       if (x.head) {
         var list = [];
-        for (var j = i + 1; j < a.flow.length && !a.flow[j].head; j++) { list.push(a.flow[j]); }
+        for (var j = i + 1; j < a.flow.length && a.flow[j].kind; j++) { list.push(a.flow[j]); }
         if (S.q && !list.some(function (y) { return y.kind === 'track' && hit(y); })) { return ''; }
-        var hd = x.addr ? { kind: x.work ? 'work' : 'disc', title: x.head, addr: x.addr, playable: canPlay(x.addr.mat) } : null, r = hd ? REG.push(hd) - 1 : -1;
+        var own = x.addr ? x : list.length === 1 ? list[0] : list.length === a.tracks ? it : x, play = canPlay(own.addr && own.addr.mat);
+        // (a copy of the item, as other rows have it too: Material's grey card is on this one alone)
+        var hd = x.addr || play ? { kind: own.kind, title: x.head, addr: Object.assign({}, own.addr, { mat: Object.assign({}, own.addr.mat), hover: hov((list[0] || own).addr) }), playable: play } : null, r = hd ? REG.push(hd) - 1 : -1;
         return '<div class="rhd' + (hd && hd.playable ? ' rplay' : '') + '"' + (hd ? ' data-r="' + r + '"' : '') + '><span class="t">' + esc(x.head) + '</span>' +
           (hd ? '<span class="grow"></span>' + rowBtns(hd, view.useRecyclerForLists) + menuBtn(hd) : '') + '</div>';
       }
-      if (!hit(x)) { return ''; }
+      if (!x.kind || !hit(x)) { return ''; }
       var t = { kind: 'track', title: x.title, sub: showArt ? x.artist : '', artist: x.artist, addr: x.addr, image: x.image, playable: canPlay(x.addr && x.addr.mat) };
       var rr = REG.push(t) - 1;
       return '<div class="trk rtrk' + (x.off ? ' off' : '') + '" data-r="' + rr + '"><span class="tnum">' + tnum(x, a.discs) + '</span><span class="tx"><span class="t">' + esc(x.title) + '</span>' +
@@ -2123,11 +2130,13 @@
       return;
     }
     // A tile or a list row: an album opens the release view, an artist the artist view, a person their artist; a
-    // playlist Material's own page; a track Material's menu, a second tap its play.
-    var at0 = t.closest('.qmain .gi[data-r], .qmain .trk[data-r]');
+    // playlist Material's own page; a track Material's menu, a second tap its play; a disc or work heading its menu
+    // (browseClick, item.header).
+    var at0 = t.closest('.qmain .gi[data-r], .qmain .trk[data-r], .qmain .rhd[data-r]');
     if (at0) {
       var ai = REG[Number(at0.getAttribute('data-r'))];
       if (!ai) { return; }
+      if (at0.classList.contains('rhd')) { if (!tapWaits()) { itemMenu(ai.addr, e); } return; }
       // Material's grid tile (browse-page.js): a tap on its title under a picture opens its item menu; on its subtitle,
       // its clickSubtitle: on a touch screen without its "touch links" setting, the item menu (the tile is in a grid);
       // else the tile's own tap, as a Credits tile's always is: Material has no grid there (its links to an artist
