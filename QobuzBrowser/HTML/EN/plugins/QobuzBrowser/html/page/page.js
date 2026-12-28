@@ -10,7 +10,8 @@
 // again as it was. A Material without what this needs: nothing here acts, and Qobuz Browser's menu says why.
 //
 // Every list is the Qobuz plugin's own menu (its XMLBrowser feed, as Material reads it), found by the server's own words for its
-// rows (getstring), so any language works; Discover's four lists under All genres are its Material Home rows. The page's
+// rows (getstring), so any language works; Discover's four lists under All genres are its Material Home rows. Lists in chosen
+// genres and the favourites come from the Qobuz plugin through ours (HomeExtras.pm, Plugin.pm). The page's
 // own: its layout, the sort, the genre filter and the playlists category (each changes the step on view), the ⓘ review or
 // biography. The page is drawn in a shadow root, so Material's styles and ours never meet; Material's colours and fonts
 // reach it through its CSS variables; Material's own menus, loading sign and floating search button show over it.
@@ -42,8 +43,8 @@
     var i = shelfTile(command);
     if (i < 0) { return; }
     // the tile as Material listed it (its row's text and picture; its address, Material's command), made a tile when drawn
-    var row = { text: (item.title || '') + (item.subtitle ? '\n' + item.subtitle : ''), icon: item.image, params: { item_id: String(i) }, type: item.type,
-      presetParams: item.presetParams, actions: item.actions, _tag: command.command[0], _mat: item, _ix: 0 };
+    var row = { text: (item.title || '') + (item.subtitle ? '\n' + item.subtitle : ''), icon: item.image, params: { item_id: String(i) },
+      presetParams: item.presetParams, _tag: command.command[0], _mat: item, _ix: 0 };
     openPage(item, { page: 'release', rel: { it: null, row: row, shelf: true }, genre: '', own: true });
   }
   // A tile of one of Qobuz Browser's Material Home shelves (HomeExtras.pm, tag QobuzBrowserExtras<list>): its position in
@@ -60,11 +61,10 @@
     var v = document.getElementById('browse-view');
     return [v.querySelector('.subtoolbar'), v.querySelector('.lms-list')];
   }
-  var sized = false;
   function place() {
     if (!host) { return; }
     var a = browseArea(), t = a[0].getBoundingClientRect(), l = a[1].getBoundingClientRect();
-    sized = !!(l.width && l.height);
+    var sized = !!(l.width && l.height);
     host.style.left = l.left + 'px';
     host.style.top = t.top + 'px';
     host.style.width = l.width + 'px';
@@ -93,31 +93,17 @@
     });
     document.querySelector('.application').appendChild(fsb);
   }
-  // Material's Now Playing over the browse area (DSC's way): a computer's expanded Now Playing or its track information.
+  // Material's Now Playing over the browse area: a computer's expanded Now Playing or its track information.
   // While either shows, the page steps aside; it is back as it was when they close. (A phone's are pages of their own:
   // the browse area is hidden then.)
-  var np = null;
-  function npShown() {
-    if (!np) { np = componentNamed(view.$root, 'lms-now-playing'); }
-    // read in this order so Vue tracks all three (a phone keeps info.show set after its Now Playing page is left)
-    var large = !!np && !!(np.largeView || (np.info && np.info.show));
-    return store.state.desktopLayout && large;
-  }
-  function componentNamed(vm, name) {
-    for (var todo = [vm]; todo.length;) {
-      var c = todo.shift();
-      if (c.$options && c.$options.name === name) { return c; }
-      todo = todo.concat(c.$children || []);
-    }
-    return null;
-  }
+  function npShown() { return store.state.desktopLayout && (view.nowPlayingExpanded || view.maiShown); }
   // Material's floating queue (a computer's, not pinned): over the page, as over its own browse view (the page is under
   // its level). A pinned queue lies beside the browse area, which the page follows.
   function floatingQueue() {
     var st = store.state, q = document.getElementById('queue-view');
     return q && st.desktopLayout && st.showQueue && !st.pinQueue ? q : null;
   }
-  // The page's choosers (sort, genre, playlists category) keep left of it (DSC's).
+  // The page's menus (placeList) keep left of it.
   function rightEdge() {
     var q = floatingQueue();
     return q ? Math.min(innerWidth, q.getBoundingClientRect().left || innerWidth - q.offsetWidth) : innerWidth;
@@ -198,7 +184,7 @@
     }
   }
   function shown() { return !!host && !away && host.style.display !== 'none'; }
-  // Material's grey card: the item Material is loading (its fetchingItem), as on its own lists
+  // Material's grey card on the item Material is loading (its fetchingItem), as on its own lists.
   // Material greys by id within its one list; the page's rows come from several reads whose ids repeat (Discover's rows
   // each number theirs from 0), so the row greyed is the one Material is loading: the item its fetchItems took (a step's
   // copy of a row: that row).
@@ -238,6 +224,9 @@
       } catch (e) { }
       return itemAction.apply(this, arguments);
     };
+    // Qobuz's favourites row in Material's menu (menuActs): sent as Material sends a tap on it (its doTextClick)
+    var customAction = v.itemCustomAction;
+    v.itemCustomAction = function (act) { return act.row ? v.doTextClick(act.row) : customAction.apply(this, arguments); };
     v.fetchItems = function (command, item) {
       try {
         // (a second tap while Material is still fetching is dropped by Material: no page for it either; a step of the
@@ -251,12 +240,16 @@
       } catch (e) { }
       return fetchItems.apply(this, arguments);
     };
-    // A shelf's album with no type (one Qobuz won't stream yet) is a text row to Material: its tap comes here instead.
+    // A shelf's album with no type (one Qobuz won't stream yet) is a text row to Material: its tap comes here instead
+    // (a step of the open page's own is never a new page, as above).
     var doTextClick = v.doTextClick;
     if (typeof doTextClick === 'function' && typeof v.buildCommand === 'function') {
       v.doTextClick = function (item) {
         try {
-          if (v.fetchingItem === undefined) { openShelf(v.buildCommand(item), item); }
+          if (v.fetchingItem === undefined) {
+            FETCH = item;
+            if (!host || !REC.has(item)) { openShelf(v.buildCommand(item), item); }
+          }
         } catch (e) { }
         return doTextClick.apply(this, arguments);
       };
@@ -289,14 +282,22 @@
     (function wrapParse() {
       if (typeof window.parseBrowseResp !== 'function') { setTimeout(wrapParse, 200); return; }
       var parse = window.parseBrowseResp;
-      window.parseBrowseResp = function (data, parent) {
+      window.parseBrowseResp = function (data, parent, options, cacheKey) {
         var rec = null, rows = null;
-        try { if (parent && REC.has(parent) && data && data.result) { rec = REC.get(parent); rows = JSON.parse(JSON.stringify(data.result.item_loop || [])); } } catch (e) { }
-        var resp = parse.apply(this, arguments);
+        try { if (parent && REC.has(parent) && data && data.result) { ownIds(data.result.item_loop); rec = REC.get(parent); rows = JSON.parse(JSON.stringify(data.result.item_loop || [])); } } catch (e) { }
+        // The favourites row answered: the favourites are read again (LMS's "Empty" row goes: Material would open it as a list)
+        try { if (parent && parent.qfav) { delete data.result.item_loop; favsAgain(); } } catch (e) { }
+        var resp = parse.call(this, data, parent, rec ? parseOpts() : options, cacheKey);
         try { if (rec) { got(rec, data, rows, resp); if (rec === S && rec.next) { changed(rec); } } } catch (e) { }
         return resp;
       };
     })();
+    // Material's name for a list's grid or list setting: the favourites' lists keep Qobuz's
+    var gridCmd = window.gridCommand;
+    window.gridCommand = function () {
+      var c = gridCmd.apply(this, arguments);
+      return c && c.command && c.command[0] === 'qobuzbrowser' && !isPageTop(c) ? { command: ['qobuz'] } : c;
+    };
     // Material's item menu on one of the page's items (its ⋮, a right click, a track's tap): the item on
     // Material's grey card while it shows, as on Material's own list
     v.$watch(function () { return v.menu && v.menu.show ? v.menu.item : null; }, function (item) {
@@ -326,14 +327,9 @@
   }
 
   // ------------------------------------------------------------------ Material's helpers
-  function tr(s) {
-    var a = arguments;
-    if (typeof i18n === 'function') { return i18n.apply(null, a); }
-    return String(s).replace(/%(\d)/g, function (m, n) { return a[n] === undefined ? m : a[n]; });
-  }
-  function playerId() { return store.state.player ? store.state.player.id : ''; }
+  function tr() { return i18n.apply(null, arguments); }
   function rpc(cmd) {
-    return lmsCommand(playerId(), cmd).then(function (r) { return (r && r.data && r.data.result) || {}; });
+    return lmsCommand(view.playerId(), cmd).then(function (r) { return (r && r.data && r.data.result) || {}; });
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -343,14 +339,12 @@
   function mi(name) { return '<span class="mi">' + name + '</span>'; }
   function touch() { return document.body.classList.contains('msk-is-touch'); }
   function dark() { return store.state.darkUi !== false; }
-  function failed(e) {
-    if (typeof logAndShowError === 'function') { logAndShowError(e); } else { bus.$emit('showError', e); }
-  }
+  function failed(e) { logAndShowError(e); }
 
   // ------------------------------------------------------------------ the plugin's menus
   // The server's words for the plugin's rows (its menus are in them), once.
   var TOKENS = ['PLUGIN_QOBUZ_NOT_RELEASED', 'SEARCH', 'GENRES', 'ARTISTS', 'SONGS', 'PLAYLISTS', 'DISC', 'ARTIST', 'GENRE', 'COLON', 'DESCRIPTION', 'ALBUMLENGTH',
-    'PLUGIN_QOBUZ_RELEASES', 'PLUGIN_QOBUZ_USERPURCHASES', 'PLUGIN_QOBUZ_USER_FAVORITES', 'PLUGIN_QOBUZ_USERPLAYLISTS',
+    'PLUGIN_QOBUZ_RELEASES', 'PLUGIN_QOBUZ_USERPURCHASES', 'PLUGIN_QOBUZ_USERPLAYLISTS',
     'PLUGIN_QOBUZ_PUBLICPLAYLISTS', 'PLUGIN_QOBUZ_BESTSELLERS', 'PLUGIN_QOBUZ_NEW_RELEASES', 'PLUGIN_QOBUZ_PRESS',
     'PLUGIN_QOBUZ_EDITOR_PICKS', 'PLUGIN_QOBUZ_HIRES', 'PLUGIN_QOBUZ_RELEASE_TYPE', 'PLUGIN_QOBUZ_RELEASED_AT', 'PLUGIN_QOBUZ_LABEL',
     'PLUGIN_QOBUZ_AWARDS', 'PLUGIN_QOBUZ_BOOKLET', 'PLUGIN_QOBUZ_GOODIES', 'PLUGIN_QOBUZ_PERFORMERS', 'PLUGIN_QOBUZ_ADD_FAVORITE_RELEASE',
@@ -389,19 +383,29 @@
       !!resp.allowHoverBtns;
   }
   function hov(a) { return !!(a && a.hover); }
+  // The options of Material's parse, as for its own Home rows (ihe): without it, Material takes a list whose rows all have
+  // one picture for a radio app's, hides the pictures and gives it no grid.
+  function parseOpts() { return { ihe: true, pinned: view.options.pinned, sortFavorites: false }; }
   // A read of the plugin's menu (tag, item_id): its rows, each with the item Material makes of it (withMat). The step's own
-  // read (Material's, LMS_BATCH_SIZE rows) is the step's: no second read of it.
-  function items(tag, from, n, id, extra) {
-    if (!from && n === LMS_BATCH_SIZE && !extra && S && S.raw && S.tag === tag && S.rid === (id || '')) { return Promise.resolve(S.raw); }
-    var cmd = [tag, 'items', from, n, 'menu:1'];
+  // read (Material's, LMS_BATCH_SIZE rows) is the step's: no second read of it, unless again.
+  function items(tag, n, id, again) {
+    if (!again && n === LMS_BATCH_SIZE && S && S.raw && S.tag === tag && S.rid === (id || '')) { return Promise.resolve(S.raw); }
+    var cmd = [tag, 'items', 0, n, 'menu:1'];
     if (id) { cmd.push('item_id:' + id); }
-    if (S.genre && /^qobuzbrowser/i.test(tag)) { cmd.push('genres:' + S.genre); }
-    return lmsCommand(playerId(), cmd.concat(extra || [])).then(function (x) {
-      var data = (x && x.data) || {}, r = data.result || {}, rows = JSON.parse(JSON.stringify(r.item_loop || []));
-      var resp = parseBrowseResp(data, { id: 'qobuzbrowser.read' }, view.options);   // Material's parse (of its own copy of the rows)
+    if (S.genre && /^qobuzbrowser/i.test(tag) && !(tag === 'qobuzbrowser' && id)) { cmd.push('genres:' + S.genre); }
+    return lmsCommand(view.playerId(), cmd).then(function (x) {
+      var data = (x && x.data) || {}, r = data.result || {}, rows = JSON.parse(JSON.stringify(ownIds(r.item_loop) || []));
+      var resp = parseBrowseResp(data, { id: 'qobuzbrowser.read' }, parseOpts());   // Material's parse (of its own copy of the rows)
       withMat(rows, r.item_loop || [], resp.baseActions, hoverList(resp));
       return rowsIn(r, rows, tag);
     });
+  }
+  // A favourite's own address (Plugin.pm: its ids) for its place in the list, which moves when another is removed
+  function ownIds(rows) {
+    (rows || []).forEach(function (x) {
+      [x.params, x.actions && x.actions.go && x.actions.go.params].forEach(function (p) { if (p && x.extid) { p.item_id = x.extid; } });
+    });
+    return rows;
   }
   function rowsIn(r, rows, tag) {
     rows.forEach(function (x) { x._tag = tag; });
@@ -459,7 +463,7 @@
   }
   function kept(k, make) { return once(S.reads || (S.reads = {}), k, make); }
   // The whole of the plugin's menu at an address; again: read anew (the step's own read too).
-  function menuAt(a, again) { return items(a.tag, 0, LMS_BATCH_SIZE, a.id, again ? [] : null); }
+  function menuAt(a, again) { return items(a.tag, LMS_BATCH_SIZE, a.id, again); }
   function rowsOf(a) {
     return kept('rows ' + a.tag + ' ' + a.id, function () { return menuAt(a).then(function (r) { return r.rows; }); });
   }
@@ -480,26 +484,8 @@
     return top().then(function (rows) { return needRow(rows, tok); });
   }
 
-  // A row's picture, as Material's list sets it (browse-resp.js): resolveImage on the row's icon at the list size, then
-  // mapIcon by the command's tag. The plugin's own pictures come out as the plugin sent them; its generic menu icons
-  // Material draws as its own icons, where the page draws its placeholder. A grid tile draws it as Material's grid does
-  // (gridImageSize: toggleBrowseImageSize to the grid size); a list row, a cover and Show image as it is.
-  function matRow(row) {
-    var i = { icon: row.icon, 'icon-id': row['icon-id'], presetParams: row.presetParams };
-    i.image = resolveImage(i.icon ? i.icon : i['icon-id'], undefined, LMS_LIST_IMAGE_SIZE);
-    mapIcon(i, row._tag);
-    return i;
-  }
-  function matImage(row) {
-    if (!row) { return ''; }
-    var i = matRow(row);
-    return i.imapped ? '' : (i.image || '');
-  }
-  // the row's icon as Material draws it in a menu (its own icon, mapped as above), for a custom action of the page's
-  function matIcon(row) { var i = matRow(row); return i.imapped ? { icon: i.icon, svg: i.svg } : {}; }
-  // A track's row, as Material reads one: LMS marks it goAction playControl instead of play where the player's "don't let a
-  // tap replace the queue" setting is on (XMLBrowser's defeatDestructiveTouchToPlay, by the queue's state).
-  function isTrack(x) { return x.style === 'itemplay' || x.goAction === 'play' || x.goAction === 'playControl'; }
+  // A row's picture, as Material's parse set it.
+  function matImage(row) { return (row._mat && row._mat.image) || ''; }
   // "Title\nArtist (Year)" -> a tile. Hi-Res: the plugin's own " (Hi-Res)" on the title (its Hi-Res label setting).
   function tile(row, kind) {
     var t = String(row.text || '').split('\n'), img = matImage(row);
@@ -517,16 +503,16 @@
   function listOf(r, kind) {
     var rows = r.rows.filter(function (x) { return x.style !== 'itemNoAction' && x.type !== 'text' && x.type !== 'textarea'; });
     return { count: r.count - (r.rows.length - rows.length),
-      items: rows.map(function (x) { return tile(x, kind === 'mixed' ? (isTrack(x) ? 'track' : 'album') : kind); }) };
+      items: rows.map(function (x) { return tile(x, kind === 'mixed' ? (isAudioTrack(x._mat) ? 'track' : 'album') : kind); }) };
   }
   function readList(addr, n, kind) {
     return kept('list ' + addr.tag + ' ' + addr.id + ' ' + n + ' ' + kind, function () {
-      return items(addr.tag, 0, n, addr.id).then(function (r) { return listOf(r, kind); });
+      return Promise.all([loadStrings(), items(addr.tag, n, addr.id)]).then(function (r) { return listOf(r[1], kind); });   // (a tile needs the word for Hi-Res)
     });
   }
 
   // The plugin's Search: its New search row and its recent searches, read each time the field is focused (a typed search
-  // renumbers them). The last read is kept (OPEN.search), for the Enter that follows it.
+  // renumbers them). The last read is kept (OPEN.search), for the Enter or tap that follows it.
   function searchMenu() {
     delete OPEN.search;
     return once(OPEN, 'search', function () {
@@ -542,7 +528,7 @@
     { key: 'press', tok: 'PLUGIN_QOBUZ_PRESS', icon: 'article', type: 'press-awards' },
     { key: 'sel', tok: 'PLUGIN_QOBUZ_EDITOR_PICKS', icon: 'thumb_up', type: 'editor-picks' }
   ];
-  function secOf(key) { return SECS.filter(function (s) { return s.key === key; })[0] || SECS[0]; }
+  function secOf(key) { return SECS.filter(function (s) { return s.key === key; })[0]; }
   function homeTag(s) { return 'QobuzExtras' + s.type; }
   // Where a list of Discover is, and Qobuz's playlists in genres (S.genre: their names, "Jazz|Electronic"; '' for all)
   function secAddr(s, genre) { return { tag: genre ? 'QobuzBrowserExtras' + s.type : homeTag(s), id: '', genres: genre }; }
@@ -551,12 +537,12 @@
   function homeRows(n) {
     var cmd = ['material-skin-client', 'home-extra'].concat(SECS.map(function (s) { return homeTag(s) + ':1'; }), 'count:' + n);
     return kept('home ' + n, function () {
-      return Promise.all([loadStrings(), lmsCommand(playerId(), cmd)]).then(function (x) {
+      return Promise.all([loadStrings(), lmsCommand(view.playerId(), cmd)]).then(function (x) {
         var data = (x[1] && x[1].data) || {}, r = data.result || {};
         return SECS.map(function (s) {
           var o = r['material_home_' + homeTag(s) + '_obj'] || {}, rows = JSON.parse(JSON.stringify(o.item_loop || []));
           var one = { id: 2, method: data.method, params: data.params, result: { item_loop: JSON.parse(JSON.stringify(rows)), base: o.base, count: o.count, offset: o.offset } };
-          parseBrowseResp(one, undefined, { ihe: true, pinned: view.options.pinned, sortFavorites: false });
+          parseBrowseResp(one, undefined, parseOpts());
           withMat(rows, one.result.item_loop, o.base && o.base.actions, !IS_MOBILE);
           rows.forEach(function (x) { x._tag = homeTag(s); });
           return listOf({ count: o.count || 0, rows: rows }, 'album');
@@ -601,7 +587,7 @@
   function msAddr(key) {
     var m = MS[key];
     return m.top ? topRow(m.top)
-      : topRow('PLUGIN_QOBUZ_USER_FAVORITES').then(rowsOf).then(function (rows) { return rowAt(rows, m.fav); });
+      : loadStrings().then(function () { return rowsOf({ tag: 'qobuzbrowser', id: '0-favourites' }); }).then(function (rows) { return rowAt(rows, m.fav); });   // (Plugin.pm)
   }
   function msLoad(key, n) {
     return msAddr(key).then(function (a) { return a ? readList(a, n, MS[key].kind) : { count: 0, items: [] }; });
@@ -632,14 +618,14 @@
       var track = function (off) {
         n++;
         a.tracks++;
-        a.flow.push({ kind: 'track', off: off, title: lines[0].trim(), line: lines[1] || '', n: n, disc: disc, addr: me, image: matImage(x) });
+        a.flow.push({ kind: 'track', off: off, title: lines[0].trim(), line: lines[1] || '', n: n, disc: disc, addr: me });
       };
-      if (isTrack(x)) { track(false); return; }
+      if (isAudioTrack(x._mat)) { track(false); return; }
       if (starts(t, label('ARTIST'))) { inTracks = false; a.artists.push({ name: t.slice(label('ARTIST').length), addr: me, big: matImage(x) }); return; }
-      if (isFavRow(t, T.PLUGIN_QOBUZ_ADD_FAVORITE_RELEASE, T.PLUGIN_QOBUZ_REMOVE_FAVORITE_RELEASE)) { inTracks = false; a.fav = { title: t, icon: matIcon(x), addr: me }; return; }
+      if (isFavRow(t, T.PLUGIN_QOBUZ_ADD_FAVORITE_RELEASE, T.PLUGIN_QOBUZ_REMOVE_FAVORITE_RELEASE)) { inTracks = false; a.fav = { title: t, icon: x._mat, addr: me }; return; }
       if (t === T.PLUGIN_QOBUZ_PERFORMERS) { inTracks = false; a.info.cred = me; return; }
       // The album's booklet (the plugin's Booklet row, its PDF as the row's weblink) or its Qobuz Goodies (a list of them)
-      if (t === T.PLUGIN_QOBUZ_BOOKLET) { inTracks = false; if (x.weblink) { a.info.book = x.weblink; } return; }
+      if (t === T.PLUGIN_QOBUZ_BOOKLET) { inTracks = false; if (x.weblink) { a.info.book = me; } return; }
       if (t === T.PLUGIN_QOBUZ_GOODIES) { inTracks = false; a.info.goodies = me; return; }
       if (t === 'Copyright') { inTracks = false; return; }
       if (t === T.DESCRIPTION) { inTracks = false; a.info.desc = me; return; }
@@ -669,7 +655,7 @@
     return a;
   }
   // The album's review or awards (its Description, Awards rows): opened by position, so the row is checked by its title; the
-  // album's menu can gain or lose its Booklet row between reads (seen on the rig 2026-12-07): read again, once.
+  // album's menu can gain or lose its Booklet row between reads: read again, once.
   function albumInfo(addr, key, tok) {
     function open(a, again) {
       var ri = a.info[key];
@@ -697,8 +683,8 @@
     if (a !== SHOW_IMAGE_ACTION && !(m.params && m.params.item_id !== undefined)) { m = Object.assign({}, m, { params: Object.assign({}, m.params, { item_id: addr.id }) }); }
     view.itemAction(a, m, addr.ix || 0, ev);
   }
-  // Material's checks on a tap on a row (browseClick), for a row the page opens itself (a credits person, a booklet, Qobuz's
-  // page): its floating queue shown is closed, a load or an open menu leaves the step be.
+  // Material's checks on a tap on a row (browseClick), for a row the page opens itself (a credits person, Qobuz Goodies,
+  // a heading): its floating queue shown is closed, a load or an open menu leaves the step be.
   function tapWaits() {
     var st = store.state;
     if (st.desktopLayout && !st.pinQueue && st.showQueue) { store.commit('setShowQueue', false); return true; }
@@ -724,37 +710,29 @@
   }
   // Material's Show image: its gallery of the pictures in its own list for the step (view.items), from the item (by id),
   // its play buttons acting on that list by position. A row of the page's own reads isn't in it (Discover, an artist, a
-  // search, Credits): the page opens Material's gallery on the row's own list (its panel), from the row, without the play
+  // search, Credits): Material's own code for it is given the row's own list (its panel), without the play
   // buttons (they would act on Material's list). A row Material holds (a list's See all, an album's tracks): Material's.
   function gallery(item) {
     if (!shown() || !item || !item.image) { return false; }
     if ((view.items || []).some(function (x) { return x && x.id === item.id && x.title === item.title; })) { return false; }
-    var rows = [], at = -1, el = null;
+    var rows = [], el = null;
     R.querySelectorAll('.qmain [data-r]').forEach(function (e) { var a = itemAt(e); if (!el && a && a.mat === item) { el = e; } });
     if (!el) { return false; }
     var panel = el.closest('.panel');   // no panel (the album's own header): its picture alone
     (panel ? [].slice.call(panel.querySelectorAll('[data-r]')) : [el]).forEach(function (e) {
       var a = itemAt(e), x = a && a.mat;
-      if (!x || !x.image || rows.indexOf(x) >= 0) { return; }
-      if (x === item) { at = rows.length; }
-      rows.push(x);
+      if (x && rows.indexOf(x) < 0) { rows.push(x); }
     });
-    if (at < 0) { return false; }
-    var images = rows.map(function (x) {
-      return { url: x.image + (x.image.startsWith('material/playlists/') ? '&full=1' : ''), title: x.title + (x.subtitle === undefined ? '' : SEPARATOR + x.subtitle), index: undefined };
-    });
-    bus.$emit('dlg.open', 'gallery', images, at, false, undefined, 0);
+    browseItemAction({ $store: view.$store, items: rows.map(function (x) { return Object.assign({}, x, { menu: undefined, stdItem: undefined }); }) }, SHOW_IMAGE_ACTION, item);
     return true;
   }
   // A tap: Material's click on the row. next: the page's step it opens (an album, an artist, a list, a search, Credits);
   // none: Material's own (a playlist's page, a track's menu or its play on a second tap). The tapped item greys until
-  // Material shows the step, or its load ends (followMaterial). inMenu: a row picked in one of the page's menus, as a row
-  // in Material's own menu (isListItemInMenu: its click leaves out its "a menu is open" checks). (The page closed: no
-  // step of its own to open.)
-  function tap(addr, next, ev, inMenu) {
+  // Material shows the step, or its load ends (followMaterial). (The page closed: no step of its own to open.)
+  function tap(addr, next, ev) {
     if (!addr || !addr.mat || !R) { return; }
     // a copy for the step: the row's own item is never a step's (Material's menu and plays act on it as they are)
-    var m = next ? Object.assign({}, addr.mat, inMenu ? { isListItemInMenu: true } : null) : addr.mat;
+    var m = next ? Object.assign({}, addr.mat) : addr.mat;
     if (next) { REC.set(m, stepRec(next)); SRC.set(m, addr.mat); }
     // a heading row (an artist's "Albums (13)"): Material's click leaves it to its More (showMore), which opens it
     if (m.header && m.slimbrowse && m.actions) { view.showMore(m); } else { view.click(m, addr.ix || 0, ev || {}); }
@@ -787,7 +765,7 @@
     REC.set(item, s);
     view.fetchItems(cmd, item);
   }
-  // The plugin's top menu, as Material reads it from Qobuz's own app entry: a tab's, and All genres'
+  // The plugin's top menu, as Material reads it from Qobuz's own app entry: for a tab, and for genres picked on Discover
   var TOPCMD = { command: ['qobuz', 'items'], params: ['menu:qobuz'] };
   // Material shows one of the page's steps: drawn at its own scroll.
   function enter(rec) {
@@ -805,7 +783,7 @@
     TITLE = item && item.title || 'Qobuz';
     R.innerHTML =
       '<div class="qtop"><button class="ib qback" type="button" aria-label="' + esc(tr('Go back')) + '" title="' + esc(tr('Go back')) + '">' +
-        '<span class="mi' + (typeof IS_APPLE !== 'undefined' && IS_APPLE ? ' apple-back' : '') + '">' + (typeof BACK_ARROW === 'string' ? BACK_ARROW : 'arrow_back') + '</span></button>' +
+        '<span class="mi' + (IS_APPLE ? ' apple-back' : '') + '">' + BACK_ARROW + '</span></button>' +
         '<button class="ib qhome" type="button" hidden aria-label="' + esc(tr('Go home')) + '" title="' + esc(tr('Go home')) + '">' + mi('home') + '</button>' +
         '<span class="qtt"></span>' +
         // Qobuz's search on every step, at the top row's end: its icon (a tap opens the field)
@@ -829,13 +807,12 @@
     // Material's back button (browse-page.js): its long-press directive (v-longpress:stop) calling its backBtnPressed (a
     // press: Back; held 500ms: Home; neither while a menu is open); on iOS a plain click, backBtnPressed(false)
     var back = R.querySelector('.qback');
-    if (typeof IS_IOS !== 'undefined' && IS_IOS) { back.addEventListener('click', function () { view.backBtnPressed(false); }); }
+    if (IS_IOS) { back.addEventListener('click', function () { view.backBtnPressed(false); }); }
     else { LONGPRESS.bind(back, { value: view.backBtnPressed, arg: 'stop', expression: 'backBtnPressed' }, { context: view }); }
   }
 
   // The page's look follows Material's: its theme, touch, round covers; its widths (classes, as the page's own width).
   function looks() {
-    R.classList.toggle('dark', dark());
     R.classList.toggle('touch', touch());
     R.classList.toggle('square', store.state.roundCovers === false);
     homeBtn();
@@ -912,10 +889,6 @@
   // kiosk mode hides it), Play shuffled (its allowShuffle; on a tile only where Material's tile is 180px tall or more:
   // sizeTiles), Play (not in party mode, nor where kiosk mode hides it); their titles Material's, their pictures its own
   // (its svgIcon: over a cover and on a row of its long-list layout always its dark pair, on a list row the theme's).
-  function hoverSrc(name, list) {
-    var d = !list || dark();
-    return '/material/svg/' + name + '?c=' + (d ? LMS_DARK_SVG : LMS_LIGHT_SVG) + '&c2=' + (d ? '333' : 'eee') + '&r=' + LMS_MATERIAL_REVISION;
-  }
   function kioskHides(act) { return !!LMS_KIOSK_MODE && HIDE_FOR_KIOSK.has(act); }
   function hoverHtml(m, list) {
     if (!m) { return ''; }
@@ -925,7 +898,7 @@
       [PLAY_SHUFFLE_ACTION, 'shuffle', 'other-btn shuf', 'hover-shuffle', view.allowShuffle(m)],
       [PLAY_ACTION, 'play', 'main-btn', 'hover-play', !party && !kioskHides(PLAY_ACTION)]]
       .filter(function (b) { return b[4]; }).map(function (b) {
-        return '<img class="' + b[2] + '" data-act="' + b[1] + '" alt="" title="' + esc(ACTIONS[b[0]].title) + '" src="' + hoverSrc(b[3], list) + '">';
+        return '<img class="' + b[2] + '" data-act="' + b[1] + '" alt="" title="' + esc(ACTIONS[b[0]].title) + '" src="' + view.$options.filters.svgIcon(b[3], dark(), !list) + '">';
       }).join('');
   }
   // Material's play buttons for a step, its toolbar's (browse-page.js; browse-functions.js handleListResponse): none in
@@ -941,7 +914,7 @@
   }
   // Material's Show image on a tile with a picture (its grid tile's other hover button, at the cover's foot)
   function imageBtn(it) {
-    return it.image && hov(it.addr) ? '<span class="gbtns gimg"><img class="other-btn" data-act="image" alt="" title="' + esc(ACTIONS[SHOW_IMAGE_ACTION].title) + '" src="' + hoverSrc('hover-expand', false) + '"></span>' : '';
+    return it.image && hov(it.addr) ? '<span class="gbtns gimg"><img class="other-btn" data-act="image" alt="" title="' + esc(ACTIONS[SHOW_IMAGE_ACTION].title) + '" src="' + view.$options.filters.svgIcon('hover-expand', dark(), true) + '"></span>' : '';
   }
   // Material's custom actions in its menu on one of the page's items. Material's view holds one list, its read's (the
   // step's); the page's items come from several reads, so as the menu opens on one the list is that item's, by Material's
@@ -950,7 +923,7 @@
   // it only as a row inside the album or the artist, so it is a custom action of the page's: the item's menu gets
   // Material's marker for them (after a divider, as Material adds it); the row is read before the menu opens (itemMenu)
   // and shown as Material shows it in the plugin's own menu (its words, Qobuz's Add or Remove, and its icon), and the
-  // action runs it (Material's lmscommand).
+  // action runs it (row: itemCustomAction).
   function hasFav(it) { return !!(it && it.addr && it.addr.mat) && (it.kind === 'album' || it.kind === 'round'); }
   function regOf(mat) { return REG.filter(function (x) { return x && x.addr && x.addr.mat === mat; })[0] || null; }
   function favMark(it) {
@@ -966,8 +939,6 @@
   // ACTS: the list Material's open menu shows; FAV: Qobuz's row for the item, read before Material opened the menu
   // (itemMenu)
   var ACTS = null, FAV = null;
-  // A row's own command, as Material makes it for a tap on it (its buildCommand), so with all the row carries (its genres)
-  function rowCmd(m) { var c = view.buildCommand(m); return c.command.concat(0, 1, c.params); }
   function menuActs(item) {
     if (ACTS) { if (view.itemCustomActions === ACTS.list) { view.itemCustomActions = ACTS.base; } ACTS = null; }
     if (!item || !R || !item.menu || item.menu.indexOf(CUSTOM_ACTIONS) < 0) { return; }
@@ -975,11 +946,21 @@
     if (!it) { return; }
     // a copy: Material's own list for the category is never changed
     var my = ACTS = { base: view.itemCustomActions, list: matActs(it.addr.tag, it.kind === 'round' ? 'artist' : it.kind === 'track' ? 'track' : 'album', item).slice() };
-    // Qobuz favourites, in the list as the menu opens (its words and its command): Material runs a custom action only by
-    // its command
+    // Qobuz favourites, in the list as the menu opens (its words and its row; no nextWindow: the step stays)
     var f = hasFav(it) && FAV && FAV.item === item ? FAV.fav : null;
-    if (f && f.addr) { my.list.push({ title: f.title, icon: f.icon.icon, svg: f.icon.svg, lmscommand: rowCmd(f.addr.mat) }); }
+    if (f && f.addr) {
+      // (qfav: the answer to it is known by this, see wrapParse)
+      my.list.push({ title: f.title, icon: f.icon.icon, svg: f.icon.svg,
+        row: Object.assign({}, f.addr.mat, { qfav: true, actions: { go: Object.assign({}, f.addr.mat.actions.go, { nextWindow: '' }) } }) });
+    }
     view.itemCustomActions = my.list;
+  }
+  // Qobuz's favourites changed: the lists of them the steps keep go, to be read again, and the step on view is drawn again
+  function favsAgain() {
+    chain().forEach(function (s) {
+      Object.keys(s.reads || {}).forEach(function (k) { if (/ qobuzbrowser 0-favourites/.test(k)) { delete s.reads[k]; s.rid = null; } });
+    });
+    if (R && (S.page === 'mystuff' || (S.page === 'list' && S.list.type === 'ms'))) { render(scroller().scrollTop); }
   }
   // Material's own rules for an item's buttons (browse-page.js): its ⋮ where the item has a menu, its play buttons where
   // the menu starts with Play
@@ -995,14 +976,20 @@
     return it.playable && hov(it.addr) ? '<span class="lbtns">' + hoverHtml(it.addr.mat, !long) + '</span>' : '';
   }
   var PH = { round: 'person', wide: 'queue_music', album: 'album', track: 'music_note' };
+  // A cover, or the icon of its kind where there is none.
+  function pic(src, icon, lazy) {
+    return src ? '<img alt=""' + (lazy ? ' loading="lazy"' : '') + ' src="' + esc(src) + '" onerror="this.src=DEFAULT_COVER">' : '<span class="ph mi">' + icon + '</span>';
+  }
+  // The Hi-Res badge.
+  function badge(it) { return it.hires ? '<span class="hires">' + esc(T.PLUGIN_QOBUZ_HIRES) + '</span>' : ''; }
   // An item as one of Material's list rows: its cover small, the title and subtitle, the hover buttons (a mouse), the ⋮.
   // long: a row of the step's own list where Material draws that list in its long-list layout (useRecyclerForLists: more
   // than 100 rows), whose row buttons have its pictures over a cover (the dark pair) whatever the theme
   function rowHtml(it, long) {
     var r = REG.push(it) - 1;
     return '<div class="trk' + (it.kind === 'round' ? ' round' : '') + '" data-r="' + r + '">' +
-      (it.image ? '<img alt="" loading="lazy" src="' + esc(it.image) + '">' : '<span class="ph mi">' + PH[it.kind] + '</span>') +
-      (it.hires ? '<span class="tx"><span class="t hr"><span class="tt">' + esc(it.title) + '</span><span class="hires">' + esc(T.PLUGIN_QOBUZ_HIRES) + '</span></span>'
+      pic(it.image, PH[it.kind], true) +
+      (it.hires ? '<span class="tx"><span class="t hr"><span class="tt">' + esc(it.title) + '</span>' + badge(it) + '</span>'
         : '<span class="tx"><span class="t">' + esc(it.title) + '</span>') +
       (it.sub ? '<span class="s">' + esc(it.sub) + '</span>' : '') + '</span>' +
       rowBtns(it, long) + menuBtn(it) + '</div>';
@@ -1011,8 +998,7 @@
     if (it.kind === 'track') { return rowHtml(it); }
     var r = REG.push(it) - 1, cls = it.kind === 'round' ? 'gi round' : it.kind === 'wide' ? 'gi wide' : 'gi';
     return '<div class="' + cls + '" data-r="' + r + '"><div class="cov">' +
-      (it.image ? '<img alt="" loading="lazy" src="' + esc(toggleBrowseImageSize(it.image, true)) + '">' : '<span class="ph mi">' + PH[it.kind] + '</span>') +
-      (it.hires ? '<span class="hires">' + esc(T.PLUGIN_QOBUZ_HIRES) + '</span>' : '') +
+      pic(toggleBrowseImageSize(it.image, true), PH[it.kind], true) + badge(it) +
       (it.playable && hov(it.addr) ? '<span class="gbtns">' + hoverHtml(it.addr.mat, false) + '</span>' : '') + imageBtn(it) + '</div>' +
       '<span class="git">' + esc(it.title) + '</span>' + (it.sub ? '<span class="gis">' + esc(it.sub) + '</span>' : '') +
       (it.tracks ? '<span class="gis gtr">' + esc(it.tracks) + '</span>' : '') + menuBtn(it) + '</div>';
@@ -1025,12 +1011,13 @@
   // Material's row: its first rowMax() tiles (songs: the first five), More only when the list holds more than that.
   var MORE = [];   // what each More opens (a list page)
   function shelfHtml(title, data, opts) {
-    if (!data || !data.items.length) { return opts.always ? '<section class="panel">' + head(title, 0, null, opts.chooser, opts.icon) + none() + '</section>' : ''; }
+    var open = '<section class="panel"' + (opts.pl ? ' data-pl="1"' : '') + '>';
+    if (!data || !data.items.length) { return opts.always ? open + head(title, 0, null, opts.chooser, opts.icon) + none() + '</section>' : ''; }
     var tracks = data.items[0].kind === 'track', shown = data.items.slice(0, shelfSize(data.items[0].kind));
     var body = tracks ? '<div class="tracks">' + shown.map(function (x) { return rowHtml(x); }).join('') + '</div>'
       : '<div class="scroller">' + shown.map(tileHtml).join('') + '</div>';
     var more = opts.list ? { key: String(MORE.push(opts.list) - 1), hidden: !(data.count > shown.length) } : null;
-    return '<section class="panel"' + (opts.pl ? ' data-pl="1"' : '') + '>' + head(title, data.count, more, opts.chooser, opts.icon) + body + '</section>';
+    return open + head(title, data.count, more, opts.chooser, opts.icon) + body + '</section>';
   }
   // A row read only when it comes into view, as Material reads a list only when it is opened: its heading and Material's
   // dots until then. LAZY: what each placeholder reads (cleared with each drawing); settle() watches the new ones.
@@ -1050,7 +1037,6 @@
         var box = document.createElement('div');
         box.innerHTML = html;
         p.replaceWith.apply(p, [].slice.call(box.childNodes));
-        settle();
       }).catch(function (x) { if (p.isConnected) { p.querySelector('.loading').outerHTML = failHtml(x); } });
     });
   }
@@ -1081,11 +1067,14 @@
         return catPlaylists(n);
       }).then(function (pl) {
         reads.playlists = true;
-        return shelfHtml(T.PLAYLISTS, pl, { icon: 'queue_music', chooser: catChooser(), pl: true, always: true,
-          list: { type: 'pl', title: T.PLAYLISTS, icon: 'queue_music' } });
+        return plShelf(pl);
       });
     };
     return reads.playlists ? draw() : loadStrings().then(function () { return lazyHtml(T.PLAYLISTS, 'queue_music', draw); });
+  }
+  // Discover's Playlists row, as first drawn and as another category is picked.
+  function plShelf(pl) {
+    return shelfHtml(T.PLAYLISTS, pl, { icon: 'queue_music', chooser: catChooser(), pl: true, always: true, list: { type: 'pl', title: T.PLAYLISTS, icon: 'queue_music' } });
   }
   function catChooser() {
     return CATS.length ? '<button class="pick cpick" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="pt">' +
@@ -1121,7 +1110,7 @@
           if (!r) { return ''; }
           var t = T[r.x[0]];
           return shelfHtml(t, r.d, { icon: r.x[2], list: { type: 'res', title: t, icon: r.x[2], addr: r.a, kind: r.x[1] } });
-        }).join('');
+        }).join('') || none();
       });
     });
   }
@@ -1199,12 +1188,10 @@
     return S.page === 'list' && CUR ? CUR.sorts : [];
   }
   // Material's grid or list for the list on view: its own setting for the step (browseHandleListResponse sets it, per list
-  // with "grid per view", else one for all), changed as its Toggle view changes it (changeLayout's setting; its list
-  // under the page is not redrawn).
+  // with "grid per view", else one for all), changed by its Toggle view (changeLayout).
   function gridOn() { return !!view.grid.use; }
   function setGrid(on) {
-    view.grid.use = on;
-    if (store.state.gridPerView) { setUseGrid(gridCommand(view), on, view.current); } else { setLocalStorageVal('grid', on); }
+    view.changeLayout(on);
     redrawX();
     scroller().scrollTop = 0;
   }
@@ -1261,8 +1248,8 @@
     if (c) { c.hidden = !S.q; }
   }
 
-  // ---- The release view: an album opened from a tile (DSC's album view, without its Versions tab): the cover and its facts,
-  // Material's pills (Play, Shuffle, Append, Next) under the cover, the tracks; DSC's ⓘ after the pills (only when the album
+  // ---- The release view: an album opened from a tile (the Discography plugin's album view, without its Versions tab): the cover and its facts,
+  // Material's pills (Play, Shuffle, Append, Next) under the cover, the tracks; the ⓘ after the pills (only when the album
   // has a review or awards) swaps the tracks for them. Wide (a computer, a tablet on its side): the cover at the left, the tracks at the right
   // on one screen; upright: the cover centred, the tracks under it.
   var REL = null;   // the album on view: { it, a, info }
@@ -1344,7 +1331,7 @@
     r.rows.forEach(function (x) {
       var t = String(x.text || ''), me = at(x);
       if (!me) { return; }
-      if (isFavRow(t, T.PLUGIN_QOBUZ_ADD_FAVORITE_ARTIST, T.PLUGIN_QOBUZ_REMOVE_FAVORITE_ARTIST)) { m.fav = { title: t, icon: matIcon(x), addr: me }; return; }
+      if (isFavRow(t, T.PLUGIN_QOBUZ_ADD_FAVORITE_ARTIST, T.PLUGIN_QOBUZ_REMOVE_FAVORITE_ARTIST)) { m.fav = { title: t, icon: x._mat, addr: me }; return; }
       m.rows[t] = me;
       // the plugin's Biography row carries the artist's picture
       if (t === T.PLUGIN_QOBUZ_BIOGRAPHY) { m.image = matImage(x); }
@@ -1419,8 +1406,8 @@
     var facts = A.groups.filter(function (g) { return g.head; }).map(function (g) { return g.head; }).join(' · ');
     return '<div class="rel art">' +
       '<div class="rside">' +
-        // Qobuz's whole photo, fitted in the cover's square over a blurred copy of itself (DSC's banner photo)
-        '<div class="rcov photo">' + (img ? '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true"><img src="' + esc(img) + '" alt="">' : '<span class="ph mi">person</span>') + '</div>' +
+        // Qobuz's whole photo, fitted in the cover's square over a blurred copy of itself
+        '<div class="rcov photo">' + (img ? '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true">' : '') + pic(img, 'person') + '</div>' +
         '<div class="rbar">' +
           (m.rows[T.SONGS] ? playPills('ap', m.rows[T.SONGS].mat) : '') +
           (m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? infoBtn(T.PLUGIN_QOBUZ_BIOGRAPHY) : '') +
@@ -1459,7 +1446,7 @@
     if (!A || !list || (S.info && A.bio !== null)) { return; }
     if (!S.q) { fill(list, artMain()); return; }
     artAll().then(function (all) {
-      if (my !== artSeq || ART !== A || !list.isConnected) { return; }
+      if (my !== artSeq || ART !== A || !list.isConnected || (S.info && A.bio !== null)) { return; }   // (the biography is on view)
       var h = all.map(function (x) {
         var hit = artSorted(x.l, x.d.items.filter(matches));
         return hit.length ? shelfHtml(x.l.title, { count: hit.length, items: hit }, artOpts(x.l)) : '';
@@ -1493,8 +1480,6 @@
     return textPanel('panel rbio', T.PLUGIN_QOBUZ_BIOGRAPHY, 'person', ART.bio) + closeHtml();
   }
   function hasInfo(a) { return !!(a.info.desc || a.info.awards); }
-  // Material's track number (its formatTrackNum): two digits, the disc's number before it when there are discs.
-  function tnum(t, discs) { return (discs > 1 ? t.disc + '.' : '') + (t.n > 9 ? t.n : '0' + t.n); }
   function release() {
     // opened from a Home shelf's tile: the tile's row as Material listed it, named by the shelf's list (Discover's)
     var rel = S.rel;
@@ -1507,7 +1492,7 @@
       var it = rel.it;
       var keepInfo = S.REL && S.REL.it === it ? S.REL.info : null;   // the step's, drawn again
       REL = S.REL = { it: it, a: a, info: keepInfo };
-      if (a.info.goodies) { rowsOf(a.info.goodies); }   // read now, for openBooklet
+      if (a.info.goodies) { rowsOf(a.info.goodies); }   // read now, for openGoodies
       return (S.info && hasInfo(a) ? loadInfo(REL) : Promise.resolve()).then(relHtml);
     });
   }
@@ -1532,9 +1517,7 @@
     var can = a.tracks > 0;
     return '<div class="rel">' +
       '<div class="rside">' +
-        '<div class="rcov">' + (it.big || it.image ? '<img alt="" src="' + esc(it.big || it.image) + '">' : '<span class="ph mi">album</span>') +
-          (it.hires ? '<span class="hires">' + esc(T.PLUGIN_QOBUZ_HIRES) + '</span>' : '') +
-          '</div>' +
+        '<div class="rcov">' + pic(it.big || it.image, 'album') + badge(it) + '</div>' +
         '<div class="rbar">' + (can ? playPills('rp', it.addr && it.addr.mat) : '') +
           (hasInfo(a) ? infoBtn(tr('Review')) : '') +
         '</div>' +
@@ -1575,14 +1558,14 @@
         if (S.q && !list.some(function (y) { return y.kind === 'track' && hit(y); })) { return ''; }
         var own = x.addr ? x : list.length === 1 ? list[0] : list.length === a.tracks ? it : x, play = canPlay(own.addr && own.addr.mat);
         // (a copy of the item, as other rows have it too: Material's grey card is on this one alone)
-        var hd = x.addr || play ? { kind: own.kind, title: x.head, addr: Object.assign({}, own.addr, { mat: Object.assign({}, own.addr.mat), hover: hov((list[0] || own).addr) }), playable: play } : null, r = hd ? REG.push(hd) - 1 : -1;
+        var hd = x.addr || play ? { kind: own.kind, addr: Object.assign({}, own.addr, { mat: Object.assign({}, own.addr.mat), hover: hov((list[0] || own).addr) }), playable: play } : null, r = hd ? REG.push(hd) - 1 : -1;
         return '<div class="rhd' + (hd && hd.playable ? ' rplay' : '') + '"' + (hd ? ' data-r="' + r + '"' : '') + '><span class="t">' + esc(x.head) + '</span>' +
           (hd ? '<span class="grow"></span>' + rowBtns(hd, view.useRecyclerForLists) + menuBtn(hd) : '') + '</div>';
       }
       if (!x.kind || !hit(x)) { return ''; }
-      var t = { kind: 'track', title: x.title, sub: showArt ? x.artist : '', artist: x.artist, addr: x.addr, image: x.image, playable: canPlay(x.addr && x.addr.mat) };
+      var t = { kind: 'track', sub: showArt ? x.artist : '', addr: x.addr, playable: canPlay(x.addr && x.addr.mat) };
       var rr = REG.push(t) - 1;
-      return '<div class="trk rtrk' + (x.off ? ' off' : '') + '" data-r="' + rr + '"><span class="tnum">' + tnum(x, a.discs) + '</span><span class="tx"><span class="t">' + esc(x.title) + '</span>' +
+      return '<div class="trk rtrk' + (x.off ? ' off' : '') + '" data-r="' + rr + '"><span class="tnum">' + formatTrackNum({ tracknum: x.n, disc: x.disc, disccount: a.discs }) + '</span><span class="tx"><span class="t">' + esc(x.title) + '</span>' +
         (t.sub ? '<span class="s">' + esc(t.sub) + '</span>' : '') + '</span>' + rowBtns(t, view.useRecyclerForLists) + menuBtn(t) + '</div>';
     }).join('');
     return '<section class="panel"><div class="tracks">' + html + '</div></section>';
@@ -1780,22 +1763,19 @@
     menuShown(mode, true);
     placeList(btn, right);
   }
-  // The album's booklet: its PDF opened as Material opens the plugin's row (openWebLink); Qobuz Goodies: the plugin's list of
-  // them, one opened straight away, more as a menu. The list is read as the album opens (release): Safari blocks a PDF
-  // opened after a read made on the tap.
+  // Qobuz Goodies: the plugin's list of them, one opened straight away, more as a menu. The list is read as the album opens
+  // (release): Safari blocks a PDF opened after a read made on the tap.
   var GOODIES = [];
-  function openBooklet(btn) {
-    var a = REL.a;
-    if (a.info.book) { openWebLink({ weblink: a.info.book, title: T.PLUGIN_QOBUZ_BOOKLET }); return; }
-    rowsOf(a.info.goodies).then(function (rows) {
+  function openGoodies(btn) {
+    rowsOf(REL.a.info.goodies).then(function (rows) {
       GOODIES = rows.filter(function (y) { return y.weblink; }).map(function (y) { return { weblink: y.weblink, title: String(y.text || '') }; });
       if (GOODIES.length === 1) { openWebLink(GOODIES[0]); return; }
       if (!GOODIES.length || !R) { return; }
       showChooser('b', GOODIES.map(function (g, i) { return optHtml(i, g.title, false); }).join(''), btn, false);
     }).catch(failed);
   }
-  // The step on view changed (a genre, a tab, a playlists category, a search made from a search), as Material's sort does
-  // (browseHeaderAction: its command changed, then refreshList(false)) and its library search replaces the one on view.
+  // The step on view changed (a genre, a tab, a playlists category), as Material's sort does (browseHeaderAction: its
+  // command changed, then refreshList(false)).
   function change(target, next) {
     reading(view.current, target, function (a) {
       if (!a) { throw new Error(tr('Empty')); }
@@ -1956,14 +1936,8 @@
     if (!panel) { return; }
     panel.querySelector('.cpick .pt').textContent = CATS[i].name;
     catPlaylists(rowMax()).then(function (pl) {
-      if (my !== S || !R) { return; }
-      var box = panel.querySelector('.scroller'), shown = pl.items.slice(0, rowMax());
-      if (!box) { render(body().scrollTop); return; }
-      box.innerHTML = shown.map(tileHtml).join('');
-      panel.querySelector('.ghdr .n').textContent = pl.count;
-      panel.querySelector('.ghdr .more').hidden = !(pl.count > shown.length);
-      box.scrollLeft = 0;
-      settle();
+      if (my !== S || !R || CAT !== i) { return; }   // another step, or another category picked, meanwhile
+      panel.outerHTML = plShelf(pl);
     }).catch(failed);
   }
 
@@ -2011,7 +1985,8 @@
     qs.querySelector('input').focus();
   }
   // A typed search: Material's entry on the plugin's New search row (from the read made when the field was focused); when
-  // that read is still on its way, it waits (reading). From a search, the new one replaces it, as Material's does.
+  // that read is still on its way, it waits (reading). A recent search tapped is searched for by its words: its place in
+  // Qobuz's list changes with every search, so Back to it would read another one.
   function search(term) {
     term = term.trim();
     if (!term) { return; }
@@ -2021,7 +1996,6 @@
       var ns = rs.filter(function (r) { return r.type === 'search'; })[0];
       if (!ns || !ns.addr || !ns.addr.mat) { throw new Error('Qobuz: no new search'); }
       var item = Object.assign({}, ns.addr.mat);
-      if (S.page === 'search') { view.enteredTerm = term; change(Promise.resolve(view.buildCommand(item)), { search: term, q: '' }); return; }
       REC.set(item, stepRec({ page: 'search', search: term }));
       view.entry(item, term);
     });
@@ -2061,6 +2035,8 @@
       if (e.key === 'Enter' && e.target.matches('.within input')) { e.target.blur(); closeWithin(true); }
     });
     R.querySelector('.qb').addEventListener('scroll', closeChooser, { passive: true });
+    // A phone's swipe on a tile, its row or a heading changes no page (Material's touchStart and swipe, which can't see into the page)
+    R.addEventListener('touchend', function (e) { if (!store.state.desktopLayout && e.target.closest('.gi, .scroller, .ghdr')) { view.$root.touch = undefined; } });
   }
   // Each tap is Material's own (its click, itemAction or itemMenu, with their checks), or a step of Material's; the page's
   // own choosers and fields act at once. The bar's buttons, as Material's toolbar actions (browseHeaderAction, its search
@@ -2093,8 +2069,7 @@
       var x = RECENT[Number(rc.getAttribute('data-recent'))];
       if (x) {
         R.querySelector('.qsearch input').value = x.name;
-        closeMenus();
-        if (S.page === 'search') { change(Promise.resolve(x.addr), { search: x.name, q: '' }); } else { tap(x.addr, { page: 'search', search: x.name }, e, true); }
+        search(x.name);
       }
       return;
     }
@@ -2114,14 +2089,15 @@
     var rp = t.closest('[data-rp]');
     if (rp) { if (!menuOpen()) { act(REL.it.addr, rp.getAttribute('data-rp'), e); } return; }
     if (t.closest('.rinfo-btn') || t.closest('[data-rclose]')) { if (!menuOpen()) { toggleInfo(); } return; }
-    if (t.closest('.rcredits')) { tap(REL.a.info.cred, { page: 'credits', cred: { it: REL.it, artists: REL.a.artists, tracks: REL.a.tracks } }, e); return; }
+    if (t.closest('.rcredits')) { tap(REL.a.info.cred, { page: 'credits', cred: { artists: REL.a.artists, tracks: REL.a.tracks } }, e); return; }
     if (t.closest('.rlabel')) {
       var lab = { type: 'lab', addr: REL.a.labelAddr, kind: 'album', title: REL.a.facts.label, icon: 'album' };
       tap(REL.a.labelAddr, { page: 'list', list: lab, sort: keptSort(lab), q: '' }, e);
       return;
     }
-    if (t.closest('.rqobuz')) { if (!tapWaits()) { openWebLink({ weblink: qobuzAlbum(REL.it), title: REL.it.title }); } return; }
-    if (t.closest('.rbook')) { if (!tapWaits()) { openBooklet(t.closest('.rbook')); } return; }
+    if (t.closest('.rqobuz')) { view.click({ id: 'qobuzbrowser:web', weblink: qobuzAlbum(REL.it), title: REL.it.title }, 0, e); return; }
+    if (t.closest('.rbook') && REL.a.info.book) { tap(REL.a.info.book, null, e); return; }
+    if (t.closest('.rbook')) { if (!tapWaits()) { openGoodies(t.closest('.rbook')); } return; }
     var ap = t.closest('[data-ap]');
     if (ap) { if (!menuOpen()) { act(ART.m.rows[T.SONGS], ap.getAttribute('data-ap'), e); } return; }
     var rl = t.closest('.rlink[data-artist]');
@@ -2182,7 +2158,7 @@
       main.innerHTML = loading();
     }
     DRAWN = S;
-    var draw = { discover: discover, mystuff: mystuff, list: listPage, search: searchPage, release: release, artist: artistPage, credits: creditsPage }[page] || discover;
+    var draw = { discover: discover, mystuff: mystuff, list: listPage, search: searchPage, release: release, artist: artistPage, credits: creditsPage }[page];
     (S.own && !S.raw ? Promise.reject(new Error(tr('Empty'))) : draw()).then(function (html) {
       if (my !== seq || !R) { return; }
       frame(page);
@@ -2231,7 +2207,7 @@
     R.querySelector('.qtt').innerHTML = '<span class="cur">' + esc(S !== REC.get(opened) || (page === 'release' && S.rel.shelf) ? stepName(S) : TITLE) + '</span>' +
       (page === 'list' && CUR ? '<span class="n">' + CUR.d.count + '</span>' : '');
   }
-  // New content put in a part of the page, its rows and covers watched (settle).
+  // New content put in a part of the page, its rows watched (settle).
   function fill(el, html) {
     el.innerHTML = html;
     settle();
@@ -2241,18 +2217,6 @@
       seen = seen || new IntersectionObserver(lazyIn);
       p.setAttribute('data-w', '1');
       seen.observe(p);
-    });
-    // The image proxy now and then fails one of many covers asked at once: a failed one asked again, once.
-    R.querySelectorAll('.qmain img').forEach(function (i) {
-      if (i.dataset.retry) { return; }
-      i.dataset.retry = '1';
-      i.addEventListener('error', function () {
-        if (i.dataset.retry === '2') { return; }
-        i.dataset.retry = '2';
-        var s = i.src;
-        i.removeAttribute('src');
-        setTimeout(function () { i.src = s; }, 800);
-      });
     });
   }
 

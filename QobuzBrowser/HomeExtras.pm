@@ -27,7 +27,9 @@ sub initPlugin {
 
 package Plugins::QobuzBrowser::HomeBase;
 
-use base qw(Plugins::MaterialSkin::HomeExtraBase);
+# Qobuz's own shelf, for its handleExtra: a tile with no cover shows the Qobuz icon.
+use Plugins::Qobuz::HomeExtras;
+use base qw(Plugins::Qobuz::HomeExtraBase);
 
 use constant ICON => 'plugins/QobuzBrowser/html/images/QobuzBrowserIcon_svg.png';
 
@@ -36,7 +38,8 @@ sub initPlugin {
 
 	my $list = $args{list};
 
-	$class->SUPER::initPlugin(
+	# (Material's initPlugin: Qobuz's would give the shelf Qobuz's tag)
+	$class->Plugins::MaterialSkin::HomeExtraBase::initPlugin(
 		feed  => sub { handleFeed($list, @_) },
 		tag   => "QobuzBrowserExtras${list}",
 		extra => {
@@ -109,22 +112,6 @@ sub genreAlbums {
 			_ttl      => Plugins::Qobuz::API::Common::QOBUZ_EDITORIAL_EXPIRY(),
 		});
 	});
-}
-
-# A tile with no cover: the Qobuz icon, as on Qobuz's own shelves.
-sub handleExtra {
-	my ($class, $client, $cb, $count) = @_;
-
-	$class->SUPER::handleExtra($client, sub {
-		my $results = shift;
-
-		my $icon = Plugins::Qobuz::Plugin->_pluginDataFor('icon');
-		foreach (@{$results->{item_loop} || []}) {
-			$_->{icon} ||= $icon;
-		}
-
-		$cb->($results);
-	}, $count);
 }
 
 1;

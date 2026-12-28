@@ -3,6 +3,25 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24 — 2026-12-28
+
+Swiping on a phone, favourites that stay in step, and Back through your searches.
+
+### Improvements
+- My Stuff updates as soon as you add or remove a Qobuz favourite.
+- Every search is a step of its own: Back returns to the search before it.
+- A cover that fails to load shows Material's default cover.
+
+### Fixes
+- On a phone, a swipe on a row of covers or its heading no longer opens Now Playing or the queue.
+- After a favourite is removed, the others still open and play themselves, not the one next to them.
+- An album not out yet opens correctly from a list in a genre, with its own menu.
+- A search that finds nothing says so. The page was blank before.
+- Hi-Res badges show when Discover opens in a remembered genre.
+- Picking a playlists category while another is still loading no longer shows the wrong playlists.
+- An artist's biography stays open while a search within the artist finishes.
+- Show image closes the floating queue first, as in Material.
+
 ## 0.1.18 — 2026-12-26
 
 Several genres at once, a remembered sort, compositions as in Material's own library, and Qobuz Goodies that open.

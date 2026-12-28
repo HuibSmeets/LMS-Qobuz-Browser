@@ -1,12 +1,15 @@
 package Plugins::QobuzBrowser::Plugin;
 
 # Qobuz Browser: the Qobuz plugin's catalogue as a page inside Material Skin (6.5.1+). Every Qobuz read is the Qobuz
-# plugin's own (its `qobuz items` menus, its login, its cache), but for lists in chosen genres (HomeExtras.pm): this plugin
-# only gives Material the page (page.js), its own app entry that opens it, and Home shelves whose taps open it. Tapping
-# Qobuz itself still gives the Qobuz menu.
+# plugin's own (its `qobuz items` menus, its login, its cache), but for lists in chosen genres (HomeExtras.pm). This plugin
+# gives Material the page (page.js), its own app entry that opens it, Home shelves whose taps open it, and Qobuz's favourites
+# with addresses that don't move (favourites). Tapping Qobuz itself still gives the Qobuz menu.
 
 use strict;
 use base qw(Slim::Plugin::OPMLBased);
+
+use JSON::XS::VersionOneAndTwo;
+use URI::Escape qw(uri_escape uri_unescape);
 
 use Slim::Utils::Log;
 use Slim::Utils::PluginManager;
@@ -61,15 +64,54 @@ sub postinitPlugin {
 }
 
 # What Material shows under the page, and every other skin or app shows instead of it: why there is no page. Asked for
-# genres (by the page only): Qobuz's playlists in them.
+# genres (by the page only): Qobuz's playlists in them; for a favourite's address (item_id 0-...): that.
 sub handleFeed {
 	my ($client, $cb, $args) = @_;
 
 	return Plugins::QobuzBrowser::HomeBase::genrePlaylists($client, $cb, $args) if $args->{params}->{genres};
+	return favourite($client, $cb, $args, $1, $2) if ($args->{params}->{item_id} || '') =~ /^0-([^.]+)(?:\.(\d+))?/;
 
 	my $why = Slim::Utils::PluginManager->isEnabled('Plugins::Qobuz::Plugin') ? 'PLUGIN_QOBUZBROWSER_NEEDS_MATERIAL' : 'PLUGIN_QOBUZBROWSER_NEEDS_QOBUZ';
 
 	$cb->({ items => [{ name => cstring($client, $why), type => 'text' }] });
+}
+
+# The page's address for a favourite holds its ids, never its place in the list, which moves when another is removed. LMS reads
+# the 0 (the one item given here) and what follows the dot; $what: all favourites, or the ids as favourites() wrote them.
+sub favourite {
+	my ($client, $cb, $args, $what, $n) = @_;
+
+	my ($name, $image, $song, $album, $title, $artist) = $what eq 'favourites' ? () : @{from_json(uri_unescape($what))};
+	$n = $args->{params}->{playIndex} unless defined $n;
+
+	$cb->({ items => [
+		$album    ? { name => $name, image => $image, type => 'playlist', url => \&Plugins::Qobuz::Plugin::QobuzGetTracks, passthrough => [{ album_id => $album, album_title => $title }] }
+		: $artist ? { name => $name, url => \&Plugins::Qobuz::Plugin::QobuzArtist, passthrough => [{ artistId => $artist }] }
+		: { name => cstring($client, 'PLUGIN_QOBUZ_USER_FAVORITES'), url => \&favourites, passthrough => [$name, $song, $n] }
+	] });
+}
+
+# Qobuz's My Favourites, each row with its own address. For a song: the songs, it at the place it had ($n), as playing one plays them all.
+sub favourites {
+	my ($client, $cb, $args, $name, $song, $n) = @_;
+
+	Plugins::Qobuz::Plugin::QobuzUserFavorites($client, sub {
+		my $feed = shift;
+		foreach my $list (map { $_->{items} } @{$feed->{items}}) {
+			for my $i (0 .. $#$list) {
+				my $row = $list->[$i];
+				my $ids = [ $row->{name}, $row->{image}, $row->{play}, @{($row->{passthrough} || [{}])->[0]}{qw(album_id album_title artistId)} ];
+				$row->{extid} = '0-' . uri_escape(to_json($ids), '^A-Za-z0-9') . ($row->{play} ? ".$i" : '') if grep { $_ } @$ids[2 .. 5];
+			}
+		}
+		return $cb->($feed) if !$song;
+
+		my @songs = grep { $_->{play} } map { @{$_->{items}} } @{$feed->{items}};
+		push @songs, { name => $name, url => $song, play => $song, on_select => 'play', playall => 1 } if !grep { $_->{play} eq $song } @songs;
+		my ($at) = grep { $songs[$_]->{play} eq $song } 0 .. $#songs;
+		$at < $n ? unshift(@songs, ({}) x ($n - $at)) : push(@songs, splice(@songs, 0, $at - $n));
+		$cb->({ items => \@songs });
+	}, $args);
 }
 
 sub getDisplayName { 'PLUGIN_QOBUZBROWSER' }

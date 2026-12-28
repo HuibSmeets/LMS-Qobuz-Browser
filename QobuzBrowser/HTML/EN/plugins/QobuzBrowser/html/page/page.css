@@ -2,12 +2,12 @@
    and Material's styles never reach the page. Material's live colours and sizes come through its CSS variables
    (--background-color, --text-color, --active-color, --popup-background-color, --list-hover-color,
    --list-item-border-color, --std-font-size, --small-font-size), which pass into a shadow root. Classes on the page's root,
-   set by page.js: Material's theme, touch and round-covers settings (dark, touch, square), the page's own widths (narrow,
-   mid, wide) and the release view (relview). Tabs, panels, row headers and tiles are DSC's, so the two pages
-   match. */
+   set by page.js: Material's touch and round-covers settings (touch, square), the page's own widths (narrow, mid, wide), the release
+   view (relview), a step in (sub) and tiles too small for Play shuffled (noshuf-r, noshuf-g). Tabs, panels, row headers and
+   tiles are the Discography plugin's, so the two pages match. */
 
-/* Level 2 (measured in Material 6.5.1): over the browse view's own parts (a phone's subtoolbar 1, the search button 2, which
-   comes earlier in the page), under Material's floating queue (3), the drawer's shade (5), the drawer (6), its menus, dialogs. */
+/* Level 2 (measured in Material 6.5.1): over the browse view's own parts (a phone's subtoolbar 1), under Material's search button (2 too, but
+   later in the page), its floating queue (3), the drawer's shade (5), the drawer (6), its menus, dialogs. */
 :host { position: fixed; z-index: 2; display: block; }
 
 .qroot {
@@ -18,7 +18,7 @@
   --line: var(--list-item-border-color, rgba(237, 232, 232, 0.1));
   --active: var(--active-color, var(--accent-color, #82b1ff));
   --hdr: color-mix(in srgb, var(--text) 6%, transparent);
-  --rw: 139px;                 /* a tile, as Material's Home row (DSC's --rw) */
+  --rw: 139px;                 /* a tile, as Material's Home row */
   --cr: 9px;                   /* Material's Round covers setting (on, its default): 9px in a tile, 4px in a list row */
   --lr: 4px;
   --gutter: 24px;
@@ -51,8 +51,8 @@
 }
 .qroot:not(.touch) .ib:hover { background: var(--hover); }
 
-/* ------------------------------------------------------------------ Material's subtoolbar: 48px, its back, the title */
-/* Material's subtoolbar: its back and home buttons (36px, 6px apart), its title (its font size x 1.25, bold) */
+/* ------------------------------------------------------------------ the top row */
+/* Material's subtoolbar: 48px, its back and home buttons (36px, 6px apart), its title (its font size x 1.25, bold) */
 .qtop { display: flex; align-items: center; flex: 0 0 48px; height: 48px; padding: 2px 7px 0; }
 .qtop .ib { width: 36px; height: 36px; margin: 0 6px; }
 .qtop .apple-back { padding-left: 10px; }
@@ -81,7 +81,7 @@
   border-bottom: 1px solid var(--line);
 }
 .qtabs { grid-column: 2; display: flex; justify-content: center; height: 48px; }
-/* DSC's tabs (Material's v-tabs): 48px, weight 500, not in capitals, the open one in the active colour over a 3px bar
+/* The tabs, as Material's v-tabs: 48px, weight 500, not in capitals, the open one in the active colour over a 3px bar
    rounded at its top, 85% of the tab's width. 160px each on a computer. */
 .qtab {
   position: relative; min-width: 160px; height: 100%; padding: 6px 12px;
@@ -104,7 +104,7 @@
 .qtop { position: relative; z-index: 20; padding-right: var(--gutter); }
 .qtop .qtt { flex: 1 1 auto; }
 .qsearch { flex: none; position: relative; margin-left: 16px; }
-.qsearch .qsopen { display: inline-flex; margin: 0 -6px 0 0; }
+.qsearch .qsopen { margin: 0 -6px 0 0; }
 .qsearch.open .qsopen, .qsearch:not(.open) .qfield { display: none; }
 .qfield {
   display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 12px;
@@ -146,7 +146,7 @@
   background: var(--hdr); color: var(--active); font-weight: 500;
 }
 .ghdr .gt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ghdr .hico { display: inline-flex; width: 40px; margin-right: 6px; justify-content: center; flex: 0 0 auto; color: var(--active); }
+.ghdr .hico { display: inline-flex; width: 40px; margin-right: 6px; justify-content: center; flex: 0 0 auto; }
 .ghdr .hico .mi { font-size: 24px; }
 .ghdr .n { font-weight: 400; opacity: var(--sub-op); color: var(--text); font-size: var(--small); }
 .ghdr .grow { flex: 1; }
@@ -161,7 +161,7 @@
    height (--rh), its cover 5px narrower with 9px corners, its words 19px narrower, centred, the title in the standard size,
    the subtitle in the small one at 0.7. */
 .scroller { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 4px 4px 0; scrollbar-width: thin; }
-.gi { position: relative; flex: 0 0 auto; width: var(--rw); margin: 0; padding-top: 2px; text-align: center; cursor: pointer; }
+.gi { position: relative; flex: 0 0 auto; width: var(--rw); padding-top: 2px; text-align: center; cursor: pointer; }
 .scroller .gi { height: var(--rh); }
 .cov { position: relative; width: calc(var(--rw) - 5px); height: calc(var(--rw) - 5px); margin: 0 auto 5px; border-radius: var(--cr); overflow: hidden; background: var(--hover); }
 /* Every cover is Material's square, a picture of another shape cropped to fill it from its top. */
@@ -178,7 +178,7 @@
    then as tall as a square cover, so the row's tiles line up and nothing of it is cut. */
 .scroller .gi.wide { width: calc(var(--rw) * 2 + 8px); }
 .agrid .gi.wide { grid-column: span 2; width: auto; }
-.gi.wide .cov { width: calc(100% - 5px); height: calc(var(--rw) - 5px); }
+.gi.wide .cov { width: calc(100% - 5px); }
 .gi.wide .cov img { object-position: 50% 50%; }
 .gi.wide .git, .gi.wide .gis { width: calc(100% - 19px); }
 
@@ -235,7 +235,7 @@
 /* Material's album grid: its own tile width (--gw, set from the page's width as Material sets it), as many columns as fit,
    spread evenly across the width (its .image-grid-full-width: space-evenly). */
 .agrid { --rw: var(--gw); display: grid; grid-template-columns: repeat(auto-fill, var(--gw)); justify-content: space-evenly; gap: 0; padding: 4px 4px 8px; }
-.agrid .gi { margin: 0; height: var(--gh); }
+.agrid .gi { height: var(--gh); }
 
 .loading { padding: 40px 16px; text-align: center; opacity: 0.6; }
 
@@ -285,7 +285,7 @@
 }
 .qroot:not(.touch) .gi:hover .hires { opacity: var(--sub-opacity, 0.7); }
 /* The tile's ⋮ (Material's .image-grid-btn menu-btn): at the foot of its words, at the right; while pointed at on a
-   computer, always on a touch screen (DSC: "⋮ always visible on touch"). */
+   computer, always on a touch screen. */
 .tmenu { position: absolute; right: -10px; bottom: 0; width: 32px; height: 32px; opacity: 0.7; visibility: hidden; }
 .tmenu .mi { font-size: 20px; }
 .qroot:not(.touch) .gi:hover .tmenu, .qroot.touch .tmenu { visibility: visible; }
@@ -295,14 +295,14 @@
 
 /* ---- The release view (an album opened from a tile). It fits the page's frame. Wide (600px and more, wider than tall by a
    quarter, Material's own "wide" rule for its Now Playing): the cover, its pills and its facts at the left, the tracks at
-   the right in their own scrolling panel, its foot level with the facts' last line. Upright: DSC's album, the cover centred,
+   the right in their own scrolling panel, its foot level with the facts' last line. Upright: the cover centred,
    its pills, its facts, the tracks under them. Sizes: page.js sizeRel(). */
 .qroot.relview .qmain { padding-top: 0; }
 .rel { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
 .rside { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .rcov { position: relative; flex: 0 0 auto; width: var(--rcw); height: var(--rcw); border-radius: var(--cr); overflow: hidden; background: var(--hover); }
 .rcov img { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* an artist's photo: Qobuz's whole picture fitted in the square, over a blurred copy filling it (DSC's banner photo) */
+/* an artist's photo: Qobuz's whole picture fitted in the square, over a blurred copy filling it */
 .rcov.photo img { position: absolute; inset: 0; object-fit: contain; }
 .rcov.photo img.blur { object-fit: cover; filter: blur(24px) brightness(0.7); transform: scale(1.15); }
 /* an artist's latest album under the facts: a tile as the rows' (centred upright, at the left when wide) */
@@ -339,10 +339,10 @@
 .rbook .mi { font-size: 1.15em; vertical-align: -0.2em; margin-right: 2px; }   /* the booklet's PDF icon before its name */
 .rmain { display: flex; flex-direction: column; min-width: 0; margin-top: 12px; }
 /* Material's pills (its album page's .context-button: 100px corners, no capitals): 36px high, 10px in, 78px at least, 1px
-   border in the list line's colour, its standard font, the 24px icon then the word; 8px apart. */
-.rbar { display: flex; align-items: center; height: 47px; flex: 0 0 auto; background: var(--bg); }
+   border in the list line's colour, its standard font, the 24px icon then the word. */
+.rbar { display: flex; align-items: center; height: 47px; flex: 0 0 auto; }
 .pill {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 36px; min-width: 78px; padding: 0 10px; margin: 6px 8px 6px 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 36px; min-width: 78px; padding: 0 10px; margin: 0;
   border: 1px solid var(--line); border-radius: 100px; background: transparent; color: var(--text);
   font: inherit; font-size: var(--std); font-weight: 400; cursor: pointer; white-space: nowrap;
 }
@@ -378,12 +378,10 @@
 .rawd { cursor: default; }
 /* The pills under the cover, spread across its width: the first at its left edge, the ⓘ ending at its right. Upright,
    centred with the cover; wide, one track row high (the cover is whole rows). */
-.rside > .rbar { align-self: center; width: var(--rcw); justify-content: space-between; gap: 8px; margin-top: 8px; background: transparent; }
-.rside > .rbar > .pill { margin: 0; }
+.rside > .rbar { align-self: center; width: var(--rcw); justify-content: space-between; gap: 8px; margin-top: 8px; }
 .qroot.wide .rside > .rbar { align-self: flex-start; }
 /* The review's foot: Close, centred. */
 .rclose { display: flex; justify-content: center; padding: 16px 0 8px; }
-.rclose .pill { margin: 0; }
 .rfocus:focus { outline: none; }
 .qroot.wide .rel { display: grid; grid-template-columns: var(--rcw) minmax(0, 1fr); gap: 0 24px; height: var(--rfh); }
 .qroot.wide .rel > .rside { align-items: flex-start; text-align: left; height: var(--rfh); }
