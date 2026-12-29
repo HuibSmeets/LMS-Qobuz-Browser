@@ -1703,8 +1703,8 @@
     }
     R.style.setProperty('--rfh', (H - 16) + 'px');
     // Wide: the cover, and the side with it, in whole track rows less the gap above the pills (as upright), so they sit on a
-    // track row; the gap under them is the gap above. It starts three rows fewer than the frame holds over a fact block; an
-    // album's then grows (below).
+    // track row; the gap under them is the gap above. It starts three rows fewer than the frame holds over a fact block, then
+    // grows (below).
     var w = wide ? Math.max(4, Math.round(Math.min(W * 0.4, H - 16 - REL_FACTS) / ROW) - 3) * ROW - BAR_GAP : Math.min(360, Math.round(H * 0.45), side.clientWidth);
     var beside = function (on) { side.classList.toggle('beside', on); };
     // (--rsw: the side's width, the pills beside the cover with it)
@@ -1722,36 +1722,36 @@
       // never narrower than its pills as icons (a short frame); an album's in whole rows, as above
       var need = pillsWidth(true);
       if (w < need) { cover(art ? need : Math.ceil((need + BAR_GAP) / ROW) * ROW - BAR_GAP); }
-      // an album's: larger where its facts leave room for it in the frame, up to 420px or 40% of the width. Where its pills
-      // are icons, they may stand beside the cover (page.css .rside.beside): a wider side, whose facts take less height, so
-      // a larger cover. All its artists shown (their +3): as it was before, the side scrolls.
-      if (!art && last) {
-        var at = W + 'x' + H, least = w, most = Math.min(W * 0.4, 420);
-        var fits = function () { return last.getBoundingClientRect().bottom + side.scrollTop - rel.getBoundingClientRect().top <= H - 16; };
-        var grow = function (from, step) {
-          for (var c = from; c > least; c -= step) { cover(c); if (fits()) { return c; } }
-          return least;
-        };
-        if (!REL.arts || !REL.fit || REL.fit.at !== at) {
-          bar.classList.toggle('ic', words > least);
-          var under = grow(Math.floor((most + BAR_GAP) / ROW) * ROW - BAR_GAP, ROW), best = under;
-          if (words > under) {
-            beside(true);
-            best = grow(Math.floor(most) - BESIDE, 8);
-            if (best <= under) { beside(false); best = under; }
-          }
-          REL.fit = { at: at, w: best, beside: side.classList.contains('beside') };
+      // Larger where the facts leave room for it in the frame, up to 420px or 40% of the width. Where its pills are icons,
+      // they may stand beside the cover (page.css .rside.beside): a wider side, whose facts take less height, so a larger
+      // cover. An album's facts too long for the frame scroll in the side. An artist's (name, counts, the latest release):
+      // the photo gives up what would run past the frame's foot, down to its pills' width; longer still, the latest
+      // release heads the lists.
+      var info = side.querySelector('.rinfo'), lat = art && rel.querySelector('.rlatest');
+      if (lat && lat.parentNode !== info) { info.appendChild(lat); }
+      var at = W + 'x' + H, least = w, most = Math.min(W * 0.4, 420);
+      var fits = function () { return info.getBoundingClientRect().bottom + side.scrollTop - rel.getBoundingClientRect().top <= H - 16; };
+      // the largest cover that fits, from one size down to another; 0: none does
+      var largest = function (from, to, step) {
+        for (var c = from; c >= to; c -= step) { cover(c); if (fits()) { return c; } }
+        return 0;
+      };
+      // an album with all its artists shown (their +3) keeps the size it had
+      var fit = !art && REL && REL.arts && REL.fit && REL.fit.at === at ? REL.fit : null;
+      if (!fit) {
+        bar.classList.toggle('ic', words > least);
+        var under = largest(Math.floor((most + BAR_GAP) / ROW) * ROW - BAR_GAP, least + 1, ROW) || largest(least, art ? need : least, 4);
+        fit = { at: at, w: under || least, beside: false };
+        if (words > fit.w) {
+          beside(true);
+          var by = largest(Math.floor(most) - BESIDE, art ? need : least + 1, 8);
+          if (by > under) { fit = { at: at, w: by, beside: true }; } else { beside(false); }
         }
-        beside(REL.fit.beside);
-        cover(REL.fit.w);
+        if (!art && REL) { REL.fit = fit; }
       }
-      // an artist: its side (name, counts, the latest release) is longer than an album's facts: the photo gives up
-      // what would run past the frame's foot, down to its pills' width; shorter still, the latest release heads the lists
-      var lat = art && rel.querySelector('.rlatest');
-      if (lat && lat.parentNode !== side.querySelector('.rinfo')) { side.querySelector('.rinfo').appendChild(lat); }
-      var over = lat ? lat.getBoundingClientRect().bottom + side.scrollTop - rel.getBoundingClientRect().top - (H - 16) : 0;
-      if (over > 0 && w - Math.ceil(over) >= need) { cover(w - Math.ceil(over)); }
-      else if (over > 0) { rel.querySelector('.rmain').insertBefore(lat, rel.querySelector('.rlist')); }
+      beside(fit.beside);
+      cover(fit.w);
+      if (lat && !fits()) { rel.querySelector('.rmain').insertBefore(lat, rel.querySelector('.rlist')); }
     } else {
       var lt = art && rel.querySelector('.rmain > .rlatest');
       if (lt) { side.querySelector('.rinfo').appendChild(lt); }

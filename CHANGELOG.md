@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.8 — 2026-12-29
+
+### Improvements
+- An artist's page has the album page's larger column on a wide window: a larger photo where there is room, its play buttons beside it where that helps.
+
 ## 0.1.24.7 — 2026-12-29
 
 ### Improvements
