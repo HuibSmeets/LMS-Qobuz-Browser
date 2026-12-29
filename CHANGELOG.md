@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.9 — 2026-12-29
+
+### Improvements
+- Album and artist pages have one layout on a wide window: the picture as wide as its column, the play buttons under it, with their words where they fit. A picture with less height than that is shown whole, over a blurred copy of itself, so the facts under it stay in view.
+
 ## 0.1.24.8 — 2026-12-29
 
 ### Improvements

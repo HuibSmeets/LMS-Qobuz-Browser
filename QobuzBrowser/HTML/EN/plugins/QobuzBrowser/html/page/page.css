@@ -307,17 +307,13 @@
    tracks scroll in their panel and facts longer than the frame in the side, its scrollbar in the gap beside it. */
 .qroot.relview.wide .qmain { padding-bottom: 0; }
 .qroot.wide .rel > .rside { margin-right: -20px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.qroot.wide .rel > .rside > .rinfo { flex: none; width: var(--rsw, var(--rcw)); }
-/* its pills beside the cover, one under the other (page.js sizeRel: where they are icons and the cover gains by it) */
-.qroot.wide .rel > .rside.beside { display: grid; grid-template-columns: var(--rcw) 46px; gap: 0 10px; align-content: start; }
-.qroot.wide .rside.beside > .rbar { flex-direction: column; justify-content: flex-start; align-self: start; gap: 10px; width: auto; height: auto; margin-top: 0; }
-.qroot.wide .rside.beside > .rinfo { grid-column: 1 / -1; }
+.qroot.wide .rel > .rside > .rinfo { flex: none; width: var(--rcw); }
 .qroot.wide.fsb .rlist:not(.bio) { padding-bottom: 64px; }   /* the last track scrolls clear of Material's floating search button */
 .rel { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
 .rside { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
-.rcov { position: relative; flex: 0 0 auto; width: var(--rcw); height: var(--rcw); border-radius: var(--cr); overflow: hidden; background: var(--hover); }
+.rcov { position: relative; flex: 0 0 auto; width: var(--rcw); height: var(--rch, var(--rcw)); border-radius: var(--cr); overflow: hidden; background: var(--hover); }
 .rcov img { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* an artist's photo: Qobuz's whole picture fitted in the square, over a blurred copy filling it */
+/* an artist's photo, an album's cover: Qobuz's whole picture fitted in its place, over a blurred copy filling it */
 .rcov.photo img { position: absolute; inset: 0; object-fit: contain; }
 .rcov.photo img.blur { object-fit: cover; filter: blur(24px) brightness(0.7); transform: scale(1.15); }
 /* an artist's latest album under the facts: a tile as the rows' (centred upright, at the left when wide) */
@@ -413,7 +409,7 @@
 /* The review's foot: Close, centred. */
 .rclose { display: flex; justify-content: center; padding: 16px 0 8px; }
 .rfocus:focus { outline: none; }
-.qroot.wide .rel { display: grid; grid-template-columns: var(--rsw, var(--rcw)) minmax(0, 1fr); gap: 0 24px; height: var(--rfh); }
+.qroot.wide .rel { display: grid; grid-template-columns: var(--rcw) minmax(0, 1fr); gap: 0 24px; height: var(--rfh); }
 .qroot.wide .rel > .rside { align-items: flex-start; text-align: left; height: var(--rfh); }
 .qroot.wide .rtl::before { display: none; }
 .qroot.wide .rel > .rmain { margin-top: 0; height: var(--rfh); }
