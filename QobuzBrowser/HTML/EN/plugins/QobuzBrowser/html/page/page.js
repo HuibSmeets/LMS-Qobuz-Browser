@@ -1528,12 +1528,13 @@
   }
   function relHtml() {
     var it = REL.it, a = REL.a, f = a.facts;
-    // two lines of facts: "Album · Classical · 11-12-2026", "21 tracks · 1:07:23"; a label with no page of its own is a third
-    var lines = [[f.type, f.genre, f.date], [a.tracks ? a.tracks + ' ' + (a.tracks === 1 ? tr('track') : tr('tracks')) : '', a.tracks && f.length ? f.length.replace(/^0:/, '') : '']]
-      .map(function (l) { return l.filter(Boolean).join(' · '); }).concat(f.label && !a.labelAddr ? T.PLUGIN_QOBUZ_LABEL + T.COLON + ' ' + f.label : '').filter(Boolean);
-    // the sound: its quality (stereo goes without saying) and the album's volume adjustment
-    var tags = [f.format && '<span class="rtag">' + esc(f.format.replace(/ - Stereo$/i, '')) + '</span>',
-      f.gain && '<span class="rtag" title="' + esc(T.ALBUMREPLAYGAIN) + '">' + esc(f.gain) + '</span>'].filter(Boolean);
+    // two lines of facts: "Album · Classical · 11-12-2026", "21 tracks · 1:07:23 · 24 bits / 48.0 kHz · -1.72 dB" (stereo goes
+    // without saying; the last is the album's volume adjustment); a label with no page of its own is a third
+    var lines = [[f.type, f.genre, f.date],
+      [a.tracks ? a.tracks + ' ' + (a.tracks === 1 ? tr('track') : tr('tracks')) : '', a.tracks && f.length ? f.length.replace(/^0:/, '') : '', f.format && f.format.replace(/ - Stereo$/i, ''), f.gain],
+      [f.label && !a.labelAddr ? T.PLUGIN_QOBUZ_LABEL + T.COLON + ' ' + f.label : '']].map(function (l) {
+      return l.filter(Boolean).map(function (x) { return '<span class="rfact"' + (x === f.gain ? ' title="' + esc(T.ALBUMREPLAYGAIN) + '"' : '') + '>' + esc(x) + '</span>'; }).join(' · ');
+    }).filter(Boolean);
     var links = [f.label && a.labelAddr && linkPill('rlabel', 'album', f.label, T.PLUGIN_QOBUZ_LABEL + T.COLON + ' ' + f.label),
       a.info.cred && linkPill('rcredits', 'people', T.PLUGIN_QOBUZ_PERFORMERS),
       (a.info.book || a.info.goodies) && linkPill('rbook', 'picture_as_pdf', a.info.book ? T.PLUGIN_QOBUZ_BOOKLET : T.PLUGIN_QOBUZ_GOODIES),
@@ -1547,10 +1548,8 @@
         '</div>' +
         '<div class="rinfo">' +
           titleHtml(it) +
+          lines.map(function (l) { return '<div class="rsub">' + l + '</div>'; }).join('') +
           '<div class="lpills rarts">' + artistPills() + '</div>' +
-          lines.slice(0, -1).map(function (l) { return '<div class="rsub">' + esc(l) + '</div>'; }).join('') +
-          '<div class="rlast">' + lines.slice(-1).map(function (l) { return '<div class="rsub">' + esc(l) + '</div>'; }).join('') +
-          (tags.length ? '<div class="rtags">' + tags.join('') + '</div>' : '') + '</div>' +
           (links.length ? '<div class="lpills">' + links.join('') + '</div>' : '') +
         '</div>' +
       '</div>' +

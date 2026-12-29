@@ -3,6 +3,12 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.3 — 2026-12-29
+
+### Improvements
+- An album's facts come straight under its title, with its artists and other links together below them.
+- The sound quality and volume adjustment are plain text on the line of facts, no longer shaded.
+
 ## 0.1.24.2 — 2026-12-29
 
 ### Improvements
