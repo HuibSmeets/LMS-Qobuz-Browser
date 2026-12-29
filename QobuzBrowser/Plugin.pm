@@ -11,8 +11,10 @@ use base qw(Slim::Plugin::OPMLBased);
 use JSON::XS::VersionOneAndTwo;
 use URI::Escape qw(uri_escape uri_unescape);
 
+use Slim::Control::Request;
 use Slim::Utils::Log;
 use Slim::Utils::PluginManager;
+use Slim::Utils::Prefs;
 use Slim::Utils::Strings qw(cstring);
 
 # The last Qobuz plugin release the page was checked against (its menus are read by row text and order).
@@ -24,8 +26,14 @@ my $log = Slim::Utils::Log->addLogCategory({
 	description  => 'PLUGIN_QOBUZBROWSER',
 });
 
+my $prefs = preferences('plugin.qobuzbrowser');
+$prefs->init({ homeGenres => '' });
+
 sub initPlugin {
 	my $class = shift;
+
+	# [needsClient, isQuery, hasTags, function]
+	Slim::Control::Request::addDispatch(['qobuzbrowser', 'homegenres'], [0, 0, 1, \&homeGenres]);
 
 	$class->SUPER::initPlugin(
 		feed   => \&handleFeed,
@@ -61,6 +69,22 @@ sub postinitPlugin {
 		};
 		$log->error("Could not load Qobuz Browser's Home shelves: $@") if $@;
 	}
+}
+
+# The genres picked on the page (their names, "Jazz|Electronic"; '' for all), kept for the Home shelves (HomeExtras.pm): one
+# choice for the whole server. Every Material on its Home page then reads its shelves again.
+sub homeGenres {
+	my $request = shift;
+
+	my $genres = $request->getParam('genres');
+	$genres = '' unless defined $genres;
+
+	if ($genres ne ($prefs->get('homeGenres') || '')) {
+		$prefs->set('homeGenres', $genres);
+		Plugins::MaterialSkin::Plugin::signalHomeExtraUpdate() if Plugins::MaterialSkin::Plugin->can('signalHomeExtraUpdate');
+	}
+
+	$request->setStatusDone();
 }
 
 # What Material shows under the page, and every other skin or app shows instead of it: why there is no page. Asked for

@@ -45,7 +45,9 @@
     // the tile as Material listed it (its row's text and picture; its address, Material's command), made a tile when drawn
     var row = { text: (item.title || '') + (item.subtitle ? '\n' + item.subtitle : ''), icon: item.image, params: { item_id: String(i) },
       presetParams: item.presetParams, _tag: command.command[0], _mat: item, _ix: 0 };
-    openPage(item, { page: 'release', rel: { it: null, row: row, shelf: true }, genre: '', own: true });
+    // the genres its shelf was read in (HomeExtras.pm), for the page's own reads of it: its place is one in that list
+    var g = command.params.filter(function (p) { return /^genres:/.test(p); })[0];
+    openPage(item, { page: 'release', rel: { it: null, row: row, shelf: true }, genre: g ? g.slice(7) : '', own: true });
   }
   // A tile of one of Qobuz Browser's Material Home shelves (HomeExtras.pm, tag QobuzBrowserExtras<list>): its position in
   // the shelf's list, or -1.
@@ -1906,9 +1908,11 @@
     if (rec) { setTimeout(function () { if (R && !R.querySelector('.qrecent').hidden) { recentShown(false); } }, 0); }
   }
   // Genres picked: the step on view changed to them: a list, to that list in them; Discover, read again.
+  // The server keeps them too, for the Home shelves (Plugin.pm), also when they are this page's already: OK sets both.
   function pickGenres(g) {
-    if (g === S.genre) { return; }
     setLocalStorageVal('qobuzbrowser-genres', g);
+    rpc(['qobuzbrowser', 'homegenres', 'genres:' + g]).catch(failed);
+    if (g === S.genre) { return; }
     if (S.page === 'list') { change(listTarget(S.list, g), { genre: g, q: '' }); return; }
     change(Promise.resolve(TOPCMD), { genre: g });
   }

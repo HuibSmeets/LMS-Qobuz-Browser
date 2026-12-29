@@ -3,6 +3,13 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.1 — 2026-12-29
+
+HuibSmeets fork, based on 0.1.24.
+
+### Improvements
+- Qobuz Browser's rows on Material's Home follow the genres picked in the genre filter. The last choice counts for the whole server. After updating, open the genre filter and tap OK once.
+
 ## 0.1.24 — 2026-12-28
 
 Swiping on a phone, favourites that stay in step, and Back through your searches.

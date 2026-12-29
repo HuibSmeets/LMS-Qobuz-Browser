@@ -9,7 +9,9 @@ package Plugins::QobuzBrowser::HomeExtras;
 
 use strict;
 
+use Slim::Control::Request;
 use Slim::Utils::Log;
+use Slim::Utils::Prefs;
 use Plugins::Qobuz::Plugin;
 
 my $log = logger('plugin.qobuzbrowser');
@@ -48,6 +50,27 @@ sub initPlugin {
 			needsPlayer => 1,
 		}
 	);
+}
+
+# A shelf on Material's Home: asked for in the genres picked last on the page (Plugin.pm: homeGenres). They go with the
+# command (as HomeExtraBase's handleExtra builds it), so LMS adds them to every row's commands: a tile opens and plays from
+# the list it was drawn from, also when other genres have been picked since. None picked: the shelf as it was.
+sub handleExtra {
+	my ($class, $client, $cb, $args) = @_;
+
+	my $genres = Slim::Utils::Prefs::preferences('plugin.qobuzbrowser')->get('homeGenres');
+	return $class->SUPER::handleExtra($client, $cb, $args) if !defined $genres || $genres eq '';
+
+	my @cmd = ($class->tag, 'items', $args->{index}, $args->{quantity}, 'menu:1', "genres:$genres");
+	push(@cmd, "user_id:$args->{userId}") if $args->{userId};
+	push(@cmd, "features:$args->{features}") if $args->{features};
+
+	Slim::Control::Request::executeRequest($client, \@cmd, sub {
+		my $results = shift->getResults() || {};
+		my $icon = Plugins::Qobuz::Plugin->_pluginDataFor('icon');
+		$_->{icon} ||= $icon foreach @{$results->{item_loop} || []};
+		$cb->($results);
+	});
 }
 
 sub handleFeed {
