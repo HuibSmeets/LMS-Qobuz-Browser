@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.6 — 2026-12-29
+
+### Improvements
+- Covers no longer have the Hi-Res label. A setting brings it back. Rows in a list keep it, after the title.
+
 ## 0.1.24.5 — 2026-12-29
 
 ### Improvements

@@ -92,10 +92,12 @@ sub homeGenres {
 	$request->setStatusDone();
 }
 
-# The plugin's settings (Settings.pm), for the page: the sections of an artist's page not to show ("latest|songs").
+# The plugin's settings (Settings.pm), for the page: the sections of an artist's page not to show ("latest|songs"),
+# and whether covers have the Hi-Res label.
 sub settings {
 	my $request = shift;
 	$request->addResult('artistHidden', join('|', Plugins::QobuzBrowser::Settings::artistHidden()));
+	$request->addResult('hiresOnCovers', Plugins::QobuzBrowser::Settings::hiresOnCovers());
 	$request->setStatusDone();
 }
 

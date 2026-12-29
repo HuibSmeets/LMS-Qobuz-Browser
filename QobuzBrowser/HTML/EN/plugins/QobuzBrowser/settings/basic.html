@@ -9,4 +9,9 @@
 		[% END %]
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_QOBUZBROWSER_HIRES" desc="PLUGIN_QOBUZBROWSER_HIRES_DESC" %]
+		<input type="checkbox" name="pref_hiresOnCovers" id="pref_hiresOnCovers" value="1" [% IF prefs.hiresOnCovers %]checked="checked"[% END %] />
+		<label for="pref_hiresOnCovers" class="stdlabel">[% "PLUGIN_QOBUZBROWSER_HIRES_ON_COVERS" | string %]</label>
+	[% END %]
+
 [% PROCESS settings/footer.html %]

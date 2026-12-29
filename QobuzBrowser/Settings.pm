@@ -1,7 +1,7 @@
 package Plugins::QobuzBrowser::Settings;
 
-# The plugin's page in LMS's settings: what the page (page.js) shows on an artist's page. One choice for the whole server;
-# the page reads it as it opens (Plugin.pm: settings).
+# The plugin's page in LMS's settings: what the page (page.js) shows on an artist's page, and the Hi-Res label on covers. One
+# choice for the whole server; the page reads it as it opens (Plugin.pm: settings).
 
 use strict;
 use base qw(Slim::Web::Settings);
@@ -21,21 +21,21 @@ use constant ARTIST_SECTIONS => (
 	{ key => 'sim',     pref => 'artistSimilar', name => 'PLUGIN_QOBUZ_SIMILAR_ARTISTS' },
 );
 
-# all shown until chosen otherwise
-$prefs->init({ map { $_->{pref} => 1 } ARTIST_SECTIONS });
+# all sections shown, no label on covers, until chosen otherwise
+$prefs->init({ hiresOnCovers => 0, map { $_->{pref} => 1 } ARTIST_SECTIONS });
 
 sub name { Slim::Web::HTTP::CSRF->protectName('PLUGIN_QOBUZBROWSER') }
 
 sub page { Slim::Web::HTTP::CSRF->protectURI('plugins/QobuzBrowser/settings/basic.html') }
 
-sub prefs { return ($prefs, map { $_->{pref} } ARTIST_SECTIONS) }
+sub prefs { return ($prefs, 'hiresOnCovers', map { $_->{pref} } ARTIST_SECTIONS) }
 
 sub handler {
 	my ($class, $client, $params, @args) = @_;
 
 	if ($params->{saveSettings}) {
 		# a box not ticked is not sent
-		$params->{"pref_$_->{pref}"} = $params->{"pref_$_->{pref}"} ? 1 : 0 foreach ARTIST_SECTIONS;
+		$params->{"pref_$_"} = $params->{"pref_$_"} ? 1 : 0 foreach 'hiresOnCovers', map { $_->{pref} } ARTIST_SECTIONS;
 	}
 
 	return $class->SUPER::handler($client, $params, @args);
@@ -45,6 +45,8 @@ sub beforeRender {
 	my ($class, $params) = @_;
 	$params->{artistSections} = [ ARTIST_SECTIONS ];
 }
+
+sub hiresOnCovers { return $prefs->get('hiresOnCovers') ? 1 : 0 }
 
 # the sections not shown, as the page calls them
 sub artistHidden { return map { $_->{key} } grep { !$prefs->get($_->{pref}) } ARTIST_SECTIONS }

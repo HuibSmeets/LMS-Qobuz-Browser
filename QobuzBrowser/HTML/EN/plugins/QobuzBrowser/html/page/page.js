@@ -140,6 +140,7 @@
     browseArea().forEach(function (e) { follow.observe(e); });
     follow.observe(host);
     addEventListener('resize', place);
+    readSettings();
     reset();
     if (start) { Object.assign(S, start); }
     REC.set(item, S);
@@ -1365,19 +1366,23 @@
       return groups;
     }); });
   }
-  // The sections of an artist's page the plugin's settings leave out (Settings.pm), read once while the page is open; not
-  // read (the server said no): all are shown.
+  // The plugin's settings (Settings.pm), read once while the page is open: the sections of an artist's page to leave out, and
+  // whether covers have the Hi-Res label (a class: page.css). Not read (the server said no): as the settings start.
   var HIDDEN = [];
-  function hiddenSections() {
+  function readSettings() {
     return once(OPEN, 'settings', function () {
-      return rpc(['qobuzbrowser', 'settings']).then(function (r) { HIDDEN = String(r.artistHidden || '').split('|'); }, function () { HIDDEN = []; });
+      var root = R;
+      return rpc(['qobuzbrowser', 'settings']).then(function (r) {
+        HIDDEN = String(r.artistHidden || '').split('|');
+        root.classList.toggle('hrcov', Number(r.hiresOnCovers) === 1);
+      }, function () { HIDDEN = []; });
     });
   }
   function shows(key) { return HIDDEN.indexOf(key) < 0; }
   var ART = null;
   function artistPage() {
     var it = S.art.it, my = S;
-    return Promise.all([artistMenu(it.addr), hiddenSections()]).then(function (x) {
+    return Promise.all([artistMenu(it.addr), readSettings()]).then(function (x) {
       var m = x[0];
       var rel = m.rows[T.PLUGIN_QOBUZ_RELEASES];
       // Songs and Similar Artists: read when their rows come into view (artRow)

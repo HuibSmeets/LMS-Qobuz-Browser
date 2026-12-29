@@ -21,3 +21,15 @@ PLUGIN_QOBUZBROWSER_ARTIST_SECTIONS
 PLUGIN_QOBUZBROWSER_ARTIST_SECTIONS_DESC
 	EN	The play buttons play the songs, or, when songs are not shown, all the releases that are. Albums, EPs and singles are told apart only when the Qobuz plugin groups artist releases by type. Open Qobuz Browser again to see a change.
 	NL	De afspeelknoppen spelen de nummers af of, als nummers niet getoond worden, alle releases die wel getoond worden. Albums, EP's en singles worden alleen onderscheiden als de Qobuz-plugin releases van artiesten op type groepeert. Open Qobuz Browser opnieuw om een wijziging te zien.
+
+PLUGIN_QOBUZBROWSER_HIRES
+	EN	Hi-Res label
+	NL	Hi-Res-label
+
+PLUGIN_QOBUZBROWSER_HIRES_ON_COVERS
+	EN	Show the Hi-Res label on covers
+	NL	Toon het Hi-Res-label op albumhoezen
+
+PLUGIN_QOBUZBROWSER_HIRES_DESC
+	EN	Lists of songs and albums shown as rows always have the label, after the title. Open Qobuz Browser again to see a change.
+	NL	Nummers en albums die als regels in een lijst staan, hebben het label altijd, achter de titel. Open Qobuz Browser opnieuw om een wijziging te zien.
