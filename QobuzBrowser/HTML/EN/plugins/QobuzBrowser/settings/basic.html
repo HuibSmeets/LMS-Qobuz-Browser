@@ -14,4 +14,9 @@
 		<label for="pref_hiresOnCovers" class="stdlabel">[% "PLUGIN_QOBUZBROWSER_HIRES_ON_COVERS" | string %]</label>
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_QOBUZBROWSER_BLUR" desc="PLUGIN_QOBUZBROWSER_BLUR_DESC" %]
+		<input type="checkbox" name="pref_blurredSides" id="pref_blurredSides" value="1" [% IF prefs.blurredSides %]checked="checked"[% END %] />
+		<label for="pref_blurredSides" class="stdlabel">[% "PLUGIN_QOBUZBROWSER_BLURRED_SIDES" | string %]</label>
+	[% END %]
+
 [% PROCESS settings/footer.html %]

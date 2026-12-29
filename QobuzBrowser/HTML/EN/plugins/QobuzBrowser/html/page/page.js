@@ -1367,7 +1367,7 @@
     }); });
   }
   // The plugin's settings (Settings.pm), read once while the page is open: the sections of an artist's page to leave out, and
-  // whether covers have the Hi-Res label (a class: page.css). Not read (the server said no): as the settings start.
+  // whether covers have the Hi-Res label and a picture narrower than its place blurred sides (classes: page.css). Not read (the server said no): as the settings start.
   var HIDDEN = [];
   function readSettings() {
     return once(OPEN, 'settings', function () {
@@ -1375,6 +1375,7 @@
       return rpc(['qobuzbrowser', 'settings']).then(function (r) {
         HIDDEN = String(r.artistHidden || '').split('|');
         root.classList.toggle('hrcov', Number(r.hiresOnCovers) === 1);
+        root.classList.toggle('blursides', Number(r.blurredSides) === 1);
       }, function () { HIDDEN = []; });
     });
   }

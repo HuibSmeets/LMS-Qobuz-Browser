@@ -316,6 +316,11 @@
 /* an artist's photo, an album's cover: Qobuz's whole picture fitted in its place, over a blurred copy filling it */
 .rcov.photo img { position: absolute; inset: 0; object-fit: contain; }
 .rcov.photo img.blur { object-fit: cover; filter: blur(24px) brightness(0.7); transform: scale(1.15); }
+/* without the blurred copy (the plugin's settings; how they start): on the page's own background, the corners the picture's */
+.qroot:not(.blursides) .rcov.photo { background: none; border-radius: 0; }
+.qroot:not(.blursides) .rcov.photo img { width: auto; max-width: 100%; margin: 0 auto; border-radius: var(--cr); }
+.qroot:not(.blursides) .rcov.photo img.blur { display: none; }
+.rcov.photo .hires { left: calc((var(--rcw) - var(--rch, var(--rcw))) / 2 + 4px); }   /* in the cover's corner, not its place's */
 /* an artist's latest album under the facts: a tile as the rows' (centred upright, at the left when wide) */
 .rlatest { margin-top: 12px; display: flex; flex-direction: column; align-items: center; }
 .qroot.wide .rlatest { align-items: flex-start; }

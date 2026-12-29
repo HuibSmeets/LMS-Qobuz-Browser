@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.10 — 2026-12-29
+
+### Improvements
+- A cover or photo narrower than its column stands centred on the page's own background. A setting fills the space beside it with a blurred copy instead.
+
 ## 0.1.24.9 — 2026-12-29
 
 ### Improvements
