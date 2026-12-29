@@ -352,7 +352,7 @@
     'PLUGIN_QOBUZ_EDITOR_PICKS', 'PLUGIN_QOBUZ_HIRES', 'PLUGIN_QOBUZ_RELEASE_TYPE', 'PLUGIN_QOBUZ_RELEASED_AT', 'PLUGIN_QOBUZ_LABEL',
     'PLUGIN_QOBUZ_AWARDS', 'PLUGIN_QOBUZ_BOOKLET', 'PLUGIN_QOBUZ_GOODIES', 'PLUGIN_QOBUZ_PERFORMERS', 'PLUGIN_QOBUZ_ADD_FAVORITE_RELEASE',
     'PLUGIN_QOBUZ_REMOVE_FAVORITE_RELEASE', 'TECHNICAL_INFORMATION', 'PLUGIN_QOBUZ_ADD_FAVORITE_ARTIST', 'PLUGIN_QOBUZ_REMOVE_FAVORITE_ARTIST',
-    'PLUGIN_QOBUZ_BIOGRAPHY', 'PLUGIN_QOBUZ_SIMILAR_ARTISTS', 'ALBUMS', 'ALBUMREPLAYGAIN'];
+    'PLUGIN_QOBUZ_BIOGRAPHY', 'PLUGIN_QOBUZ_SIMILAR_ARTISTS', 'ALBUMS', 'RELEASE_TYPE_EPS', 'RELEASE_TYPE_SINGLES', 'ALBUMREPLAYGAIN', 'PLUGIN_QOBUZBROWSER_LATEST_RELEASE'];
   var T = {}, WORDS = {};
   function loadStrings() {
     return once(WORDS, 'read', function () {
@@ -680,10 +680,14 @@
   // A play, a tap, an item menu: Material's own (its itemAction, click and itemMenu) on the row's Material item, with its
   // checks (one load at a time, its floating queue, an open menu), its shuffle setting, its messages and Now Playing.
   // (A play of a menu row whose item_id is in its go action alone, the artist's Songs: Material's play needs it in its params.)
+  function playMat(addr) {
+    var m = addr.mat;
+    return m.params && m.params.item_id !== undefined ? m : Object.assign({}, m, { params: Object.assign({}, m.params, { item_id: addr.id }) });
+  }
   function act(addr, name, ev) {
     if (!addr || !addr.mat) { return; }
     var a = { play: PLAY_ACTION, insert: INSERT_ACTION, add: ADD_ACTION, shuffle: PLAY_SHUFFLE_ACTION, image: SHOW_IMAGE_ACTION }[name], m = addr.mat;
-    if (a !== SHOW_IMAGE_ACTION && !(m.params && m.params.item_id !== undefined)) { m = Object.assign({}, m, { params: Object.assign({}, m.params, { item_id: addr.id }) }); }
+    if (a !== SHOW_IMAGE_ACTION) { m = playMat(addr); }
     view.itemAction(a, m, addr.ix || 0, ev);
   }
   // Material's checks on a tap on a row (browseClick), for a row the page opens itself (a credits person, Qobuz Goodies,
@@ -1361,10 +1365,20 @@
       return groups;
     }); });
   }
+  // The sections of an artist's page the plugin's settings leave out (Settings.pm), read once while the page is open; not
+  // read (the server said no): all are shown.
+  var HIDDEN = [];
+  function hiddenSections() {
+    return once(OPEN, 'settings', function () {
+      return rpc(['qobuzbrowser', 'settings']).then(function (r) { HIDDEN = String(r.artistHidden || '').split('|'); }, function () { HIDDEN = []; });
+    });
+  }
+  function shows(key) { return HIDDEN.indexOf(key) < 0; }
   var ART = null;
   function artistPage() {
     var it = S.art.it, my = S;
-    return artistMenu(it.addr).then(function (m) {
+    return Promise.all([artistMenu(it.addr), hiddenSections()]).then(function (x) {
+      var m = x[0];
       var rel = m.rows[T.PLUGIN_QOBUZ_RELEASES];
       // Songs and Similar Artists: read when their rows come into view (artRow)
       return (rel ? releaseGroups(rel) : Promise.resolve([])).then(function (groups) {
@@ -1405,33 +1419,58 @@
     return '<div class="rclose"><button class="pill" type="button" data-rclose="1">' + mi('close') + '<span>' + esc(tr('Close')) + '</span></button></div>';
   }
   function artistHtml() {
-    var A = ART, m = A.m, it = A.it, img = m.image || it.big || it.image;
+    var A = ART, m = A.m, it = A.it, img = m.image || it.big || it.image, plays = artPlays(A);
     var facts = A.groups.filter(function (g) { return g.head; }).map(function (g) { return g.head; }).join(' · ');
     return '<div class="rel art">' +
       '<div class="rside">' +
         // Qobuz's whole photo, fitted in the cover's square over a blurred copy of itself
         '<div class="rcov photo">' + (img ? '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true">' : '') + pic(img, 'person') + '</div>' +
         '<div class="rbar">' +
-          (m.rows[T.SONGS] ? playPills('ap', m.rows[T.SONGS].mat) : '') +
+          (plays.length ? playPills('ap', plays[0].mat) : '') +
           (m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? infoBtn(T.PLUGIN_QOBUZ_BIOGRAPHY) : '') +
         '</div>' +
         '<div class="rinfo">' +
           titleHtml(Object.assign({}, it, { kind: 'round', big: img })) +
           (facts ? '<div class="rsub">' + esc(facts) + '</div>' : '') +
-          (A.latest ? '<div class="rlatest"><div class="rlab">' + esc(tr('Latest release')) + '</div>' + tileHtml(A.latest) + '</div>' : '') +
+          (A.latest && shows('latest') ? '<div class="rlatest"><div class="rlab">' + esc(T.PLUGIN_QOBUZBROWSER_LATEST_RELEASE) + '</div>' + tileHtml(A.latest) + '</div>' : '') +
         '</div>' +
       '</div>' +
       '<div class="rmain"><div class="rlist' + (S.info && A.bio !== null ? ' bio' : '') + '">' + artMain() + '</div></div>' +
       '</div>';
   }
-  // The artist's lists, in order: Songs, each release group (its rows are in: d), Similar Artists. Each is a row whose More
-  // opens it on its own page (artOpts; a group with no address: no More).
+  // The artist's lists, in order: Songs, each release group (its rows are in: d), Similar Artists; without those the settings
+  // leave out (releases the plugin doesn't group are always there). Each is a row whose More opens it on its own page
+  // (artOpts; a group with no address: no More).
   function artLists(A) {
-    var L = [], add = function (key, title, kind, icon) { if (A.m.rows[title]) { L.push({ key: key, title: title, addr: A.m.rows[title], kind: kind, icon: icon }); } };
+    var TYPES = {};
+    TYPES[T.ALBUMS] = 'albums'; TYPES[T.RELEASE_TYPE_EPS] = 'eps'; TYPES[T.RELEASE_TYPE_SINGLES] = 'singles';
+    var L = [], add = function (key, title, kind, icon) { if (A.m.rows[title] && shows(key)) { L.push({ key: key, title: title, addr: A.m.rows[title], kind: kind, icon: icon }); } };
     add('songs', T.SONGS, 'track', 'music_note');
-    A.groups.forEach(function (g) { L.push({ title: g.title, addr: g.addr, kind: 'album', icon: 'album', d: { count: g.count, items: g.items } }); });
+    A.groups.filter(function (g) { return !g.head || shows(TYPES[g.title]); }).forEach(function (g) { L.push({ title: g.title, addr: g.addr, kind: 'album', icon: 'album', d: { count: g.count, items: g.items } }); });
     add('sim', T.PLUGIN_QOBUZ_SIMILAR_ARTISTS, 'round', 'person');
     return L;
+  }
+  // What the artist's play pills play: the songs; when those are not shown, every release that is, as the rows have them
+  // (sorted), each its own row's play.
+  function artPlays(A) {
+    var L = artLists(A), songs = L.filter(function (l) { return l.key === 'songs'; })[0];
+    if (songs) { return [songs.addr]; }
+    if (typeof browseDoList !== 'function' || typeof browseDoListAction !== 'function') { return []; }
+    return [].concat.apply([], L.filter(function (l) { return l.kind === 'album'; }).map(function (l) { return artSorted(l, l.d.items); }))
+      .filter(function (x) { return x.playable; }).map(function (x) { return x.addr; });
+  }
+  // A play pill tapped: the songs' own play; releases, as Material plays the items selected in a list (browseDoList: one after
+  // the other; put in after the track playing, the last goes first).
+  function artPlay(name, ev) {
+    var plays = artPlays(ART), songs = ART.m.rows[T.SONGS];
+    if (!plays.length) { return; }
+    if (plays[0] === songs) { act(songs, name, ev); return; }
+    if (tapWaits()) { return; }
+    var mats = plays.map(playMat);
+    if (name === 'shuffle') { rpc(['playlist', 'shuffle', 1]).then(function () { browseDoListAction(view, mats, PLAY_ACTION); }).catch(failed); return; }
+    if (name === 'insert') { mats.reverse(); }
+    browseDoList(view, mats, { play: PLAY_ACTION, insert: INSERT_ACTION, add: ADD_ACTION }[name]);
+    if (name !== 'play') { bus.$emit('showMessage', tr('Adding tracks...')); }
   }
   function artOpts(l) { return { icon: l.icon, list: l.addr ? { type: 'art', addr: l.addr, kind: l.kind, title: l.title, icon: l.icon } : null }; }
   function artMain() {
@@ -2127,7 +2166,7 @@
     if (t.closest('.rbook') && REL.a.info.book) { tap(REL.a.info.book, null, e); return; }
     if (t.closest('.rbook')) { if (!tapWaits()) { openGoodies(t.closest('.rbook')); } return; }
     var ap = t.closest('[data-ap]');
-    if (ap) { if (!menuOpen()) { act(ART.m.rows[T.SONGS], ap.getAttribute('data-ap'), e); } return; }
+    if (ap) { if (!menuOpen()) { artPlay(ap.getAttribute('data-ap'), e); } return; }
     if (t.closest('.rallart')) { if (!menuOpen()) { showArtists(); } return; }
     var rl = t.closest('.rwho[data-artist]');
     if (rl) {

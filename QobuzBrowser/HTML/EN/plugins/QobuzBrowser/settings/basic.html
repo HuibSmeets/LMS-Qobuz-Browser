@@ -1,0 +1,12 @@
+[% PROCESS settings/header.html %]
+
+	[% WRAPPER setting title="PLUGIN_QOBUZBROWSER_ARTIST_SECTIONS" desc="PLUGIN_QOBUZBROWSER_ARTIST_SECTIONS_DESC" %]
+		[% FOREACH s = artistSections %]
+			<div>
+				<input type="checkbox" name="pref_[% s.pref %]" id="pref_[% s.pref %]" value="1" [% IF prefs.${s.pref} %]checked="checked"[% END %] />
+				<label for="pref_[% s.pref %]" class="stdlabel">[% s.name | string %]</label>
+			</div>
+		[% END %]
+	[% END %]
+
+[% PROCESS settings/footer.html %]

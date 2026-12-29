@@ -17,6 +17,8 @@ use Slim::Utils::PluginManager;
 use Slim::Utils::Prefs;
 use Slim::Utils::Strings qw(cstring);
 
+use Plugins::QobuzBrowser::Settings;
+
 # The last Qobuz plugin release the page was checked against (its menus are read by row text and order).
 use constant QOBUZ_TESTED => '3.7.6';
 
@@ -34,6 +36,9 @@ sub initPlugin {
 
 	# [needsClient, isQuery, hasTags, function]
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'homegenres'], [0, 0, 1, \&homeGenres]);
+	Slim::Control::Request::addDispatch(['qobuzbrowser', 'settings'], [0, 1, 1, \&settings]);
+
+	Plugins::QobuzBrowser::Settings->new() if main::WEBUI;
 
 	$class->SUPER::initPlugin(
 		feed   => \&handleFeed,
@@ -84,6 +89,13 @@ sub homeGenres {
 		Plugins::MaterialSkin::Plugin::signalHomeExtraUpdate() if Plugins::MaterialSkin::Plugin->can('signalHomeExtraUpdate');
 	}
 
+	$request->setStatusDone();
+}
+
+# The plugin's settings (Settings.pm), for the page: the sections of an artist's page not to show ("latest|songs").
+sub settings {
+	my $request = shift;
+	$request->addResult('artistHidden', join('|', Plugins::QobuzBrowser::Settings::artistHidden()));
 	$request->setStatusDone();
 }
 

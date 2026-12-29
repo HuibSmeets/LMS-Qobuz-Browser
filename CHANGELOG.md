@@ -3,6 +3,12 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.5 — 2026-12-29
+
+### Improvements
+- A settings page, in English and Dutch: choose what an artist's page shows (the latest release, songs, albums, EPs, singles, similar artists). All are shown until you choose otherwise.
+- An artist's play buttons follow that choice: they play the songs, or, when songs are not shown, all the releases that are.
+
 ## 0.1.24.4 — 2026-12-29
 
 ### Fixes
