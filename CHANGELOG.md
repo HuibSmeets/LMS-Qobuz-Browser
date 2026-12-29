@@ -3,6 +3,12 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.7 — 2026-12-29
+
+### Improvements
+- On a wide window, an album's cover and the column under it are larger where there is room. Where the play buttons are icons only, they can stand beside the cover, so the cover gets their height.
+- With a mouse, titles in a list use the row's whole width. Only the row you point at shortens its title, for its buttons.
+
 ## 0.1.24.6 — 2026-12-29
 
 ### Improvements

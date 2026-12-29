@@ -223,6 +223,10 @@
 .trk .tx .t .tt { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .trk .tx .t .hires { position: static; flex: 0 0 auto; margin-left: 6px; height: 16px; line-height: 16px; font-size: 10px; padding: 0 4px; box-shadow: none; }
 
+/* With a mouse, a row's words have its whole width; the row pointed at shortens them for its buttons and its ⋮ */
+.qroot:not(.touch) .trk:not(:hover) .lbtns, .qroot:not(.touch) .trk:not(:hover) .tmenu,
+.qroot:not(.touch) .rhd:not(:hover) .lbtns, .qroot:not(.touch) .rhd:not(:hover) .tmenu { display: none; }
+
 /* ------------------------------------------------------------------ a list on its own page */
 /* A step in (a list, an album, an artist, Credits): no logo, tabs or bar; the top row holds its ⋮. */
 .qroot.sub .qhead, .qroot.sub .qbar { display: none; }
@@ -303,7 +307,11 @@
    tracks scroll in their panel and facts longer than the frame in the side, its scrollbar in the gap beside it. */
 .qroot.relview.wide .qmain { padding-bottom: 0; }
 .qroot.wide .rel > .rside { margin-right: -20px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.qroot.wide .rel > .rside > .rinfo { flex: none; width: var(--rcw); }
+.qroot.wide .rel > .rside > .rinfo { flex: none; width: var(--rsw, var(--rcw)); }
+/* its pills beside the cover, one under the other (page.js sizeRel: where they are icons and the cover gains by it) */
+.qroot.wide .rel > .rside.beside { display: grid; grid-template-columns: var(--rcw) 46px; gap: 0 10px; align-content: start; }
+.qroot.wide .rside.beside > .rbar { flex-direction: column; justify-content: flex-start; align-self: start; gap: 10px; width: auto; height: auto; margin-top: 0; }
+.qroot.wide .rside.beside > .rinfo { grid-column: 1 / -1; }
 .qroot.wide.fsb .rlist:not(.bio) { padding-bottom: 64px; }   /* the last track scrolls clear of Material's floating search button */
 .rel { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
 .rside { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
@@ -405,7 +413,7 @@
 /* The review's foot: Close, centred. */
 .rclose { display: flex; justify-content: center; padding: 16px 0 8px; }
 .rfocus:focus { outline: none; }
-.qroot.wide .rel { display: grid; grid-template-columns: var(--rcw) minmax(0, 1fr); gap: 0 24px; height: var(--rfh); }
+.qroot.wide .rel { display: grid; grid-template-columns: var(--rsw, var(--rcw)) minmax(0, 1fr); gap: 0 24px; height: var(--rfh); }
 .qroot.wide .rel > .rside { align-items: flex-start; text-align: left; height: var(--rfh); }
 .qroot.wide .rtl::before { display: none; }
 .qroot.wide .rel > .rmain { margin-top: 0; height: var(--rfh); }

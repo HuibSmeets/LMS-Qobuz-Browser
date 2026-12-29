@@ -1702,11 +1702,14 @@
       H = uprightAt.h;
     }
     R.style.setProperty('--rfh', (H - 16) + 'px');
-    // Wide: the same cover for every album at this size (not sized by its facts), in whole track rows, three fewer than
-    // the frame holds over a fact block, less the gap above the pills (as upright), so they sit on a track row; the gap
-    // under them is the gap above.
+    // Wide: the cover, and the side with it, in whole track rows less the gap above the pills (as upright), so they sit on a
+    // track row; the gap under them is the gap above. It starts three rows fewer than the frame holds over a fact block; an
+    // album's then grows (below).
     var w = wide ? Math.max(4, Math.round(Math.min(W * 0.4, H - 16 - REL_FACTS) / ROW) - 3) * ROW - BAR_GAP : Math.min(360, Math.round(H * 0.45), side.clientWidth);
-    var cover = function (n) { w = n; R.style.setProperty('--rcw', n + 'px'); };
+    var beside = function (on) { side.classList.toggle('beside', on); };
+    // (--rsw: the side's width, the pills beside the cover with it)
+    var cover = function (n) { w = n; R.style.setProperty('--rcw', n + 'px'); R.style.setProperty('--rsw', n + (side.classList.contains('beside') ? BESIDE : 0) + 'px'); };
+    beside(false);
     cover(w);
     var bar = side.querySelector('.rbar'), last = side.querySelector('.rinfo').lastElementChild, art = rel.classList.contains('art');
     // the pills' width in a row, as icons or with their words (page.css .rside > .rbar gap: 8)
@@ -1719,6 +1722,29 @@
       // never narrower than its pills as icons (a short frame); an album's in whole rows, as above
       var need = pillsWidth(true);
       if (w < need) { cover(art ? need : Math.ceil((need + BAR_GAP) / ROW) * ROW - BAR_GAP); }
+      // an album's: larger where its facts leave room for it in the frame, up to 420px or 40% of the width. Where its pills
+      // are icons, they may stand beside the cover (page.css .rside.beside): a wider side, whose facts take less height, so
+      // a larger cover. All its artists shown (their +3): as it was before, the side scrolls.
+      if (!art && last) {
+        var at = W + 'x' + H, least = w, most = Math.min(W * 0.4, 420);
+        var fits = function () { return last.getBoundingClientRect().bottom + side.scrollTop - rel.getBoundingClientRect().top <= H - 16; };
+        var grow = function (from, step) {
+          for (var c = from; c > least; c -= step) { cover(c); if (fits()) { return c; } }
+          return least;
+        };
+        if (!REL.arts || !REL.fit || REL.fit.at !== at) {
+          bar.classList.toggle('ic', words > least);
+          var under = grow(Math.floor((most + BAR_GAP) / ROW) * ROW - BAR_GAP, ROW), best = under;
+          if (words > under) {
+            beside(true);
+            best = grow(Math.floor(most) - BESIDE, 8);
+            if (best <= under) { beside(false); best = under; }
+          }
+          REL.fit = { at: at, w: best, beside: side.classList.contains('beside') };
+        }
+        beside(REL.fit.beside);
+        cover(REL.fit.w);
+      }
       // an artist: its side (name, counts, the latest release) is longer than an album's facts: the photo gives up
       // what would run past the frame's foot, down to its pills' width; shorter still, the latest release heads the lists
       var lat = art && rel.querySelector('.rlatest');
@@ -1734,7 +1760,7 @@
       if (w < wd && wd <= side.clientWidth) { cover(wd); }
     }
     bar.classList.remove('ic');
-    bar.classList.toggle('ic', bar.scrollWidth > bar.clientWidth + 1);
+    bar.classList.toggle('ic', side.classList.contains('beside') || bar.scrollWidth > bar.clientWidth + 1);
     // Wide: the list ends on the track row level with the facts' last line (an artist's lists: the frame's height).
     var list = rel.querySelector('.rlist');
     if (art) { R.style.setProperty('--rlh', 'none'); return; }
@@ -1742,7 +1768,7 @@
     var lr = last.getBoundingClientRect();
     R.style.setProperty('--rlh', (Math.floor((lr.bottom + side.scrollTop - 12 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
   }
-  var ROW = 47, REL_FACTS = 218, BAR_GAP = 8;   // BAR_GAP: page.css .rside > .rbar margin-top
+  var ROW = 47, REL_FACTS = 218, BAR_GAP = 8, BESIDE = 56;   // BAR_GAP: page.css .rside > .rbar margin-top; BESIDE: .rside.beside's pills and the gap before them
   // ⓘ: the review (an artist's biography) in the lists' place, brought into view; Close puts the page back where it was.
   var infoAt = null;
   function toggleInfo() {
