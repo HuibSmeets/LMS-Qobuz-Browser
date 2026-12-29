@@ -298,6 +298,12 @@
    the right in their own scrolling panel, its foot level with the facts' last line. Upright: the cover centred,
    its pills, its facts, the tracks under them. Sizes: page.js sizeRel(). */
 .qroot.relview .qmain { padding-top: 0; }
+/* wide: the view is the frame's height, so the page itself never scrolls (its head, the first track, stays in view): the
+   tracks scroll in their panel and facts longer than the frame in the side, its scrollbar in the gap beside it. */
+.qroot.relview.wide .qmain { padding-bottom: 0; }
+.qroot.wide .rel > .rside { margin-right: -20px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.qroot.wide .rel > .rside > .rinfo { flex: none; width: var(--rcw); }
+.qroot.wide.fsb .rlist:not(.bio) { padding-bottom: 64px; }   /* the last track scrolls clear of Material's floating search button */
 .rel { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
 .rside { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .rcov { position: relative; flex: 0 0 auto; width: var(--rcw); height: var(--rcw); border-radius: var(--cr); overflow: hidden; background: var(--hover); }

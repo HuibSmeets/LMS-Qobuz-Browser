@@ -84,6 +84,7 @@
   function searchBtn(on) {
     var own = document.getElementById('browse-search-btn');
     var want = on && !!own && !store.state.desktopLayout;
+    if (R) { R.classList.toggle('fsb', !!own); }   // (page.css: room for it under a wide album's tracks)
     if (fsb && (!want || fsbOf !== own.outerHTML)) { fsb.remove(); fsb = null; }
     if (!want || fsb) { return; }
     fsbOf = own.outerHTML;
@@ -1678,7 +1679,7 @@
       // what would run past the frame's foot, down to its pills' width; shorter still, the latest release heads the lists
       var lat = art && rel.querySelector('.rlatest');
       if (lat && lat.parentNode !== side.querySelector('.rinfo')) { side.querySelector('.rinfo').appendChild(lat); }
-      var over = lat ? lat.getBoundingClientRect().bottom - rel.getBoundingClientRect().top - (H - 16) : 0;
+      var over = lat ? lat.getBoundingClientRect().bottom + side.scrollTop - rel.getBoundingClientRect().top - (H - 16) : 0;
       if (over > 0 && w - Math.ceil(over) >= need) { cover(w - Math.ceil(over)); }
       else if (over > 0) { rel.querySelector('.rmain').insertBefore(lat, rel.querySelector('.rlist')); }
     } else {
@@ -1695,7 +1696,7 @@
     if (art) { R.style.setProperty('--rlh', 'none'); return; }
     if (!wide || !last) { return; }
     var lr = last.getBoundingClientRect();
-    R.style.setProperty('--rlh', (Math.floor((lr.bottom - 12 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
+    R.style.setProperty('--rlh', (Math.floor((lr.bottom + side.scrollTop - 12 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
   }
   var ROW = 47, REL_FACTS = 218, BAR_GAP = 8;   // BAR_GAP: page.css .rside > .rbar margin-top
   // ⓘ: the review (an artist's biography) in the lists' place, brought into view; Close puts the page back where it was.

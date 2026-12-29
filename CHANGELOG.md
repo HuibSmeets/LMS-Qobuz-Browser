@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.4 — 2026-12-29
+
+### Fixes
+- On a wide window, the first track of an album no longer slides out of view: the page itself could always scroll a little, taking the cover and the tracks with it. An album's facts that are longer than the window now scroll on their own, beside the tracks. The same goes for an artist's page.
+
 ## 0.1.24.3 — 2026-12-29
 
 ### Improvements
