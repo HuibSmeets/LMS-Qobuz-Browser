@@ -88,7 +88,7 @@ The same pages and menus, in one column.
 In LMS go to **Settings → Plugins → Additional Repositories** and add:
 
 ```
-https://simonarnold002.github.io/LMS-Qobuz-Browser/repo.xml
+https://raw.githubusercontent.com/HuibSmeets/LMS-Qobuz-Browser/main/repo.xml
 ```
 
 Then install **Qobuz Browser** from the plugin list and restart LMS.

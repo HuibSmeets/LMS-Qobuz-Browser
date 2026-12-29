@@ -7,8 +7,8 @@
       <title lang="EN">Qobuz Browser</title>
       <desc lang="EN">Browse Qobuz as a page in Material Skin, using the Qobuz plugin for everything</desc>
       <category>musicservices</category>
-      <url>https://simonarnold002.github.io/LMS-Qobuz-Browser/QobuzBrowser.zip</url>
-      <icon>https://raw.githubusercontent.com/SimonArnold002/LMS-Qobuz-Browser/main/QobuzBrowser/HTML/EN/plugins/QobuzBrowser/html/images/QobuzBrowserIcon.png</icon>
+      <url>https://raw.githubusercontent.com/HuibSmeets/LMS-Qobuz-Browser/main/QobuzBrowser.zip</url>
+      <icon>https://raw.githubusercontent.com/HuibSmeets/LMS-Qobuz-Browser/main/QobuzBrowser/HTML/EN/plugins/QobuzBrowser/html/images/QobuzBrowserIcon.png</icon>
       <creator>CrystalGipsy</creator>
       <email></email>
       <!-- On EVERY zip rebuild: bump the version (install.xml + here) AND recompute
