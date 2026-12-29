@@ -321,9 +321,9 @@
 .qroot:not(.blursides) .rcov.photo img { width: auto; max-width: 100%; margin: 0 auto; border-radius: var(--cr); }
 .qroot:not(.blursides) .rcov.photo img.blur { display: none; }
 .rcov.photo .hires { left: calc((var(--rcw) - var(--rch, var(--rcw))) / 2 + 4px); }   /* in the cover's corner, not its place's */
-/* an artist's latest album under the facts: a tile as the rows' (centred upright, at the left when wide) */
+/* an artist's latest album under the facts: a tile as the rows' (centred; at the left over the artist's lists) */
 .rlatest { margin-top: 12px; display: flex; flex-direction: column; align-items: center; }
-.qroot.wide .rlatest { align-items: flex-start; }
+.qroot.wide .rmain > .rlatest { align-items: flex-start; }
 .rmain > .rlatest { flex: none; margin: 0 0 12px; }   /* a short wide frame: the latest release heads the artist's lists */
 .rmain:has(> .rlist.bio) > .rlatest { display: none; }   /* the biography takes the lists' place, and their head's */
 .rlatest .rlab { font-size: var(--std); color: var(--text); font-weight: bold; margin: 0 0 6px; }   /* a heading: the tile's title size, full colour */
@@ -337,7 +337,7 @@
 /* the gap under the pills is the gap above them: the bar's own margin (page.js BAR_GAP) */
 .rinfo { margin-top: 8px; min-width: 0; max-width: 100%; align-self: stretch; }
 .rt { margin: 2px 0 2px; font-size: calc(var(--std) * 1.25); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-/* The title's line, the album's ⋮ at its end (upright, a space as wide on the left keeps the title centred: the ⋮'s 32px
+/* The title's line, the album's ⋮ at its end (a space as wide on the left keeps the title centred: the ⋮'s 32px
    less the 6px it overhangs the line). */
 .rtl { display: flex; align-items: flex-start; gap: 4px; }
 .rtl .rt { flex: 1; min-width: 0; }
@@ -349,7 +349,6 @@
    them (outlined as the play pills). Colour means a link: Material's active colour with its text colour mixed in, so it is
    darker on a light theme and lighter on a dark one (45%: at least 4.5:1 in each of Material's colours). Taller on a touch screen. */
 .lpills { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; }
-.qroot.wide .lpills { justify-content: flex-start; }
 .qroot .lpill {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; min-width: 0; max-width: 100%; padding: 0 12px 0 9px; margin: 0;
   border: 1px solid var(--line); border-radius: 100px; background: transparent; color: color-mix(in srgb, var(--active) 45%, var(--text));
@@ -415,8 +414,7 @@
 .rclose { display: flex; justify-content: center; padding: 16px 0 8px; }
 .rfocus:focus { outline: none; }
 .qroot.wide .rel { display: grid; grid-template-columns: var(--rcw) minmax(0, 1fr); gap: 0 24px; height: var(--rfh); }
-.qroot.wide .rel > .rside { align-items: flex-start; text-align: left; height: var(--rfh); }
-.qroot.wide .rtl::before { display: none; }
+.qroot.wide .rel > .rside { align-items: flex-start; height: var(--rfh); }
 .qroot.wide .rel > .rmain { margin-top: 0; height: var(--rfh); }
 .qroot.wide .rlist { flex: 0 1 auto; max-height: var(--rlh, none); min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 

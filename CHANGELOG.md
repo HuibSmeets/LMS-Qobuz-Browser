@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.11 — 2026-12-29
+
+### Improvements
+- What is under an album's cover or an artist's photo is centred on a wide window too, as on a phone.
+
 ## 0.1.24.10 — 2026-12-29
 
 ### Improvements
