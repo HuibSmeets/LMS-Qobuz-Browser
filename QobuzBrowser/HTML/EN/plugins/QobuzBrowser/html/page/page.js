@@ -1492,8 +1492,8 @@
     });
     return row.then(function () { return album(rel.it.addr); }).then(function (a) {
       var it = rel.it;
-      var keepInfo = S.REL && S.REL.it === it ? S.REL.info : null;   // the step's, drawn again
-      REL = S.REL = { it: it, a: a, info: keepInfo };
+      var was = S.REL && S.REL.it === it ? S.REL : {};   // the step's, drawn again
+      REL = S.REL = { it: it, a: a, info: was.info || null, arts: !!was.arts };
       if (a.info.goodies) { rowsOf(a.info.goodies); }   // read now, for openGoodies
       return (S.info && hasInfo(a) ? loadInfo(REL) : Promise.resolve()).then(relHtml);
     });
@@ -1505,17 +1505,39 @@
       rel.info = { desc: r[0], awards: r[1] };
     });
   }
+  // A link of the album's facts: a pill with its icon (cls: what a tap on it opens, in click); tip: what it is, where its
+  // words don't say.
+  function linkPill(cls, icon, text, tip, attr) {
+    return '<button class="lpill ' + cls + '" type="button"' + (attr || '') + (tip ? ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '"' : '') + '>' + mi(icon) + '<span>' + esc(text) + '</span></button>';
+  }
+  // The album's artists: a pill each, plain words for one with no page of its own. More than five: the first four and a
+  // pill with how many more, which shows them all (REL.arts).
+  function artistPills() {
+    var it = REL.it, all = REL.a.artists.length ? REL.a.artists : [{ name: it.artist || it.sub }];
+    var n = REL.arts || all.length <= 5 ? all.length : 4, rest = all.slice(n);
+    return all.slice(0, n).map(function (x, i) {
+      return x.addr ? linkPill('rwho', 'person', x.name, '', ' data-artist="' + i + '"') : '<span class="lplain">' + esc(x.name) + '</span>';
+    }).join('') + (rest.length ? '<button class="lpill rwho rallart" type="button" aria-label="' + esc('+' + rest.length + ': ' + rest.map(function (x) { return x.name; }).join(', ')) + '"><span>+' + rest.length + '</span></button>' : '');
+  }
+  function showArtists() {
+    var box = R.querySelector('.rarts');
+    REL.arts = true;
+    box.innerHTML = artistPills();
+    sizeRel();
+    if (box.children[4]) { box.children[4].focus({ preventScroll: true }); }
+  }
   function relHtml() {
     var it = REL.it, a = REL.a, f = a.facts;
-    var artists = a.artists.length ? a.artists : [{ name: it.artist || it.sub }];
-    // the release type with the tracks and the length: "Album · 6 tracks · 36:50"
-    var kind = [f.type, a.tracks ? a.tracks + ' ' + (a.tracks === 1 ? tr('track') : tr('tracks')) : '', a.tracks && f.length ? f.length.replace(/^0:/, '') : ''];
-    var lines = [f.date, f.genre, kind.filter(Boolean).join(' · '), f.label && (a.labelAddr ? { html: '<span class="rpre">' + esc(T.PLUGIN_QOBUZ_LABEL + T.COLON) + '</span> <span class="rlink rlabel">' +
-      esc(f.label) + '</span>' } : T.PLUGIN_QOBUZ_LABEL + T.COLON + ' ' + f.label), f.format,
-      f.gain && T.ALBUMREPLAYGAIN + T.COLON + ' ' + f.gain].filter(Boolean);
-    var links = [a.info.cred && '<span class="rlink rcredits">' + esc(T.PLUGIN_QOBUZ_PERFORMERS) + '</span>',
-      qobuzAlbum(it) && '<span class="rlink rqobuz">Qobuz</span>',
-      (a.info.book || a.info.goodies) && '<span class="rlink rbook">' + mi('picture_as_pdf') + esc(a.info.book ? T.PLUGIN_QOBUZ_BOOKLET : T.PLUGIN_QOBUZ_GOODIES) + '</span>'].filter(Boolean);
+    // two lines of facts: "Album · Classical · 11-12-2026", "21 tracks · 1:07:23"; a label with no page of its own is a third
+    var lines = [[f.type, f.genre, f.date], [a.tracks ? a.tracks + ' ' + (a.tracks === 1 ? tr('track') : tr('tracks')) : '', a.tracks && f.length ? f.length.replace(/^0:/, '') : '']]
+      .map(function (l) { return l.filter(Boolean).join(' · '); }).concat(f.label && !a.labelAddr ? T.PLUGIN_QOBUZ_LABEL + T.COLON + ' ' + f.label : '').filter(Boolean);
+    // the sound: its quality (stereo goes without saying) and the album's volume adjustment
+    var tags = [f.format && '<span class="rtag">' + esc(f.format.replace(/ - Stereo$/i, '')) + '</span>',
+      f.gain && '<span class="rtag" title="' + esc(T.ALBUMREPLAYGAIN) + '">' + esc(f.gain) + '</span>'].filter(Boolean);
+    var links = [f.label && a.labelAddr && linkPill('rlabel', 'album', f.label, T.PLUGIN_QOBUZ_LABEL + T.COLON + ' ' + f.label),
+      a.info.cred && linkPill('rcredits', 'people', T.PLUGIN_QOBUZ_PERFORMERS),
+      (a.info.book || a.info.goodies) && linkPill('rbook', 'picture_as_pdf', a.info.book ? T.PLUGIN_QOBUZ_BOOKLET : T.PLUGIN_QOBUZ_GOODIES),
+      qobuzAlbum(it) && linkPill('rqobuz', 'open_in_new', 'Qobuz')].filter(Boolean);
     var can = a.tracks > 0;
     return '<div class="rel">' +
       '<div class="rside">' +
@@ -1525,9 +1547,11 @@
         '</div>' +
         '<div class="rinfo">' +
           titleHtml(it) +
-          '<div class="rart">' + artists.map(function (x, i) { return x.addr ? '<span class="rlink" data-artist="' + i + '">' + esc(x.name) + '</span>' : esc(x.name); }).join(', ') + '</div>' +
-          lines.map(function (l) { return '<div class="rsub">' + (l.html || esc(l)) + '</div>'; }).join('') +
-          (links.length ? '<div class="rsub rlinks">' + links.join(' · ') + '</div>' : '') +
+          '<div class="lpills rarts">' + artistPills() + '</div>' +
+          lines.slice(0, -1).map(function (l) { return '<div class="rsub">' + esc(l) + '</div>'; }).join('') +
+          '<div class="rlast">' + lines.slice(-1).map(function (l) { return '<div class="rsub">' + esc(l) + '</div>'; }).join('') +
+          (tags.length ? '<div class="rtags">' + tags.join('') + '</div>' : '') + '</div>' +
+          (links.length ? '<div class="lpills">' + links.join('') + '</div>' : '') +
         '</div>' +
       '</div>' +
       '<div class="rmain">' +
@@ -1672,7 +1696,7 @@
     if (art) { R.style.setProperty('--rlh', 'none'); return; }
     if (!wide || !last) { return; }
     var lr = last.getBoundingClientRect();
-    R.style.setProperty('--rlh', (Math.floor(((lr.top + lr.bottom) / 2 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
+    R.style.setProperty('--rlh', (Math.floor((lr.bottom - 12 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
   }
   var ROW = 47, REL_FACTS = 218, BAR_GAP = 8;   // BAR_GAP: page.css .rside > .rbar margin-top
   // ⓘ: the review (an artist's biography) in the lists' place, brought into view; Close puts the page back where it was.
@@ -2104,7 +2128,8 @@
     if (t.closest('.rbook')) { if (!tapWaits()) { openGoodies(t.closest('.rbook')); } return; }
     var ap = t.closest('[data-ap]');
     if (ap) { if (!menuOpen()) { act(ART.m.rows[T.SONGS], ap.getAttribute('data-ap'), e); } return; }
-    var rl = t.closest('.rlink[data-artist]');
+    if (t.closest('.rallart')) { if (!menuOpen()) { showArtists(); } return; }
+    var rl = t.closest('.rwho[data-artist]');
     if (rl) {
       var who = REL.a.artists[Number(rl.getAttribute('data-artist'))];
       if (who && who.addr) { openArtist({ kind: 'round', title: who.name, addr: who.addr, big: who.big }, e); }

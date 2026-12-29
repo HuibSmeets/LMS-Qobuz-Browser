@@ -328,15 +328,36 @@
 .rtl::before { content: ""; flex: 0 0 26px; }
 /* the ⋮ beside the title adds no height: the artist sits under the title */
 .rtl .tmenu { position: static; visibility: visible; flex: 0 0 auto; margin: -6px -6px -6px 0; }
-.rart { color: var(--active); line-height: 1.6; margin-bottom: 10px; }
-.rlink { cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
-.qroot:not(.touch) .rlink:hover { text-decoration-color: currentColor; }
 .rsub { font-size: var(--std); opacity: var(--sub-op); line-height: 1.6; }
-/* The links under the facts (Credits, Qobuz, the booklet) and the label's name: the artist line's colour; "Music Label:" dimmed. */
-.rsub.rlinks, .rsub .rlabel { opacity: 1; color: var(--active); }
-.rsub:has(> .rlabel) { opacity: 1; }
-.rsub > .rpre { opacity: var(--sub-op); }
-.rbook .mi { font-size: 1.15em; vertical-align: -0.2em; margin-right: 2px; }   /* the booklet's PDF icon before its name */
+/* The album's links, all pills: its artists under the title (tinted), its label, Credits, booklet and Qobuz page under the
+   facts (outlined as the play pills). Colour means a link: Material's active colour with its text colour mixed in, so it is
+   darker on a light theme and lighter on a dark one (45%: at least 4.5:1 in each of Material's colours). Taller on a touch screen. */
+.lpills { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; }
+.lpills.rarts { margin: 6px 0 8px; }
+.qroot.wide .lpills, .qroot.wide .rtags { justify-content: flex-start; }
+.qroot .lpill {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; min-width: 0; max-width: 100%; padding: 0 12px 0 9px; margin: 0;
+  border: 1px solid var(--line); border-radius: 100px; background: transparent; color: color-mix(in srgb, var(--active) 45%, var(--text));
+  font: inherit; font-size: var(--small); line-height: 1.4; cursor: pointer;
+}
+.qroot.touch .lpills { gap: 8px; }
+.qroot.touch .lpill { height: 36px; padding: 0 14px 0 11px; }
+/* wide with a mouse: slimmer, so the facts end within the frame */
+.qroot.wide:not(.touch) .lpill { height: 26px; }
+.qroot.wide:not(.touch) .lpills { margin-top: 6px; }
+.qroot.wide:not(.touch) .lpills.rarts { margin: 4px 0; }
+.lpill .mi { font-size: 18px; }
+.lpill > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lpill.rwho { border-color: transparent; background: color-mix(in srgb, var(--active) 12%, transparent); }
+.lpill.rallart, .qroot.touch .lpill.rallart { padding: 0 12px; }
+.qroot:not(.touch) .lpill:hover { background: var(--hover); }
+.qroot:not(.touch) .lpill.rwho:hover { background: color-mix(in srgb, var(--active) 20%, transparent); }
+.lplain { color: var(--text); opacity: var(--sub-op); overflow-wrap: anywhere; }
+/* The sound's quality and volume adjustment: grey tags, not links; wide, beside the last line of facts where they fit */
+.rtags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; }
+.qroot.wide .rlast { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.qroot.wide .rtags { margin-top: 0; }
+.rtag { padding: 1px 7px; border-radius: 4px; background: var(--hdr); color: color-mix(in srgb, var(--text) 75%, transparent); font-size: var(--small); }
 .rmain { display: flex; flex-direction: column; min-width: 0; margin-top: 12px; }
 /* Material's pills (its album page's .context-button: 100px corners, no capitals): 36px high, 10px in, 78px at least, 1px
    border in the list line's colour, its standard font, the 24px icon then the word. */

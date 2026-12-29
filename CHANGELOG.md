@@ -3,6 +3,13 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.2 — 2026-12-29
+
+### Improvements
+- An album's facts are tidier: two short lines, with the sound quality and volume adjustment as small tags.
+- Everything you can open there is a pill: the artists, the label, Credits, the booklet and Qobuz's page. With more than five artists, the first four show and a "+3" pill shows the rest.
+- The pills take Material's active colour, adjusted to stay readable in light and dark themes.
+
 ## 0.1.24.1 — 2026-12-29
 
 HuibSmeets fork, based on 0.1.24.
