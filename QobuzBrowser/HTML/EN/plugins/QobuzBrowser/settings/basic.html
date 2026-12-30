@@ -9,6 +9,15 @@
 		[% END %]
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_QOBUZBROWSER_ALBUM_LINKS" desc="PLUGIN_QOBUZBROWSER_ALBUM_LINKS_DESC" %]
+		[% FOREACH s = albumLinks %]
+			<div>
+				<input type="checkbox" name="pref_[% s.pref %]" id="pref_[% s.pref %]" value="1" [% IF prefs.${s.pref} %]checked="checked"[% END %] />
+				<label for="pref_[% s.pref %]" class="stdlabel">[% s.name | string %]</label>
+			</div>
+		[% END %]
+	[% END %]
+
 	[% WRAPPER setting title="PLUGIN_QOBUZBROWSER_HIRES" desc="PLUGIN_QOBUZBROWSER_HIRES_DESC" %]
 		<input type="checkbox" name="pref_hiresOnCovers" id="pref_hiresOnCovers" value="1" [% IF prefs.hiresOnCovers %]checked="checked"[% END %] />
 		<label for="pref_hiresOnCovers" class="stdlabel">[% "PLUGIN_QOBUZBROWSER_HIRES_ON_COVERS" | string %]</label>

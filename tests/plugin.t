@@ -89,9 +89,9 @@ subtest 'Home shelves follow the genres' => sub {
 
 subtest 'settings' => sub {
 	my $S = 'Plugins::QobuzBrowser::Settings';
-	is_deeply command('settings')->{r}, { artistHidden => '', hiresOnCovers => 0, blurredSides => 0 }, 'as they start';
-	$S->handler(undef, { saveSettings => 1, pref_blurredSides => 1, map { ("pref_artist$_" => 1) } qw(Albums Eps Similar) });
-	is_deeply command('settings')->{r}, { artistHidden => 'latest|songs|singles', hiresOnCovers => 0, blurredSides => 1 }, 'saved, a box not ticked too';
+	is_deeply command('settings')->{r}, { artistHidden => '', albumHidden => 'credits|qobuz', hiresOnCovers => 0, blurredSides => 0 }, 'as they start';
+	$S->handler(undef, { saveSettings => 1, pref_blurredSides => 1, pref_albumCredits => 1, map { ("pref_artist$_" => 1) } qw(Albums Eps Similar) });
+	is_deeply command('settings')->{r}, { artistHidden => 'latest|songs|singles', albumHidden => 'label|booklet|qobuz', hiresOnCovers => 0, blurredSides => 1 }, 'saved, a box not ticked too';
 	$S->handler(undef, {});
 	is command('settings')->{r}{artistHidden}, 'latest|songs|singles', 'opening the page changes nothing';
 };

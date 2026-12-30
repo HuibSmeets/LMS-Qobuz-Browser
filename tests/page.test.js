@@ -96,3 +96,27 @@ test("an artist's sections and play buttons", async () => {
   S.sort = 'alpha';
   assert.deepEqual(play('play'), ['list', 0, '5.A,5.B,5.E']);
 });
+
+test('the buttons under an album', () => {
+  const T = { PLUGIN_QOBUZ_LABEL: 'Label', COLON: ':', PLUGIN_QOBUZ_PERFORMERS: 'Credits', PLUGIN_QOBUZ_BOOKLET: 'Boekje', PLUGIN_QOBUZ_GOODIES: 'Extras' }, HIDDEN = [];
+  const { albumLinks } = load(['shows', 'qobuzId', 'qobuzAlbum', 'albumLinks'], { T, HIDDEN, linkPill: (cls, icon, text) => text });
+  const it = { image: 'https://static.qobuz.com/images/covers/dv/hk/xetru34w7hkdv_600.jpg' };
+  const a = { facts: { label: 'DG' }, labelAddr: {}, info: { cred: {}, book: {} } };
+  assert.deepEqual(albumLinks(it, a), ['DG', 'Credits', 'Boekje', 'Qobuz']);
+  HIDDEN.push('credits', 'qobuz');
+  assert.deepEqual(albumLinks(it, a), ['DG', 'Boekje'], 'as the settings start');
+  assert.deepEqual(albumLinks(it, { facts: {}, info: { goodies: {} } }), ['Extras']);
+  HIDDEN.push('label', 'booklet');
+  assert.deepEqual(albumLinks(it, a), []);
+});
+
+test('the settings read', async () => {
+  const classes = {}, env = { OPEN: {}, R: { classList: { toggle: (k, v) => { classes[k] = v; } } }, rpc: () => Promise.resolve({ artistHidden: 'songs', albumHidden: 'credits|qobuz', hiresOnCovers: 0, blurredSides: '1' }) };
+  const one = load(['once', 'readSettings', 'shows'], env, 'var HIDDEN = [];');
+  await one.readSettings();
+  assert.deepEqual(['songs', 'credits', 'qobuz', 'label', 'albums'].map(one.shows), [false, false, false, true, true]);
+  assert.deepEqual(classes, { hrcov: false, blursides: true });
+  const no = load(['once', 'readSettings', 'shows'], { ...env, OPEN: {}, rpc: () => Promise.reject(new Error('no')) }, 'var HIDDEN = [];');
+  await no.readSettings();
+  assert.deepEqual(['songs', 'credits', 'qobuz', 'label'].map(no.shows), [true, false, false, true], 'no answer: as they start');
+});

@@ -97,10 +97,11 @@ sub homeGenres {
 }
 
 # The plugin's settings (Settings.pm), for the page: the sections of an artist's page not to show ("latest|songs"),
-# whether covers have the Hi-Res label, and whether a picture narrower than its place has blurred sides.
+# the buttons under an album not to show ("credits|qobuz"), whether covers have the Hi-Res label, and whether a picture narrower than its place has blurred sides.
 sub settings {
 	my $request = shift;
 	$request->addResult('artistHidden', join('|', Plugins::QobuzBrowser::Settings::artistHidden()));
+	$request->addResult('albumHidden', join('|', Plugins::QobuzBrowser::Settings::albumHidden()));
 	$request->addResult('hiresOnCovers', Plugins::QobuzBrowser::Settings::hiresOnCovers());
 	$request->addResult('blurredSides', Plugins::QobuzBrowser::Settings::blurredSides());
 	$request->setStatusDone();

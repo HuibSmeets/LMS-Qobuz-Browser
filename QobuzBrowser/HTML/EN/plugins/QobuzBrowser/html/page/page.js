@@ -1391,17 +1391,18 @@
       return groups;
     }); });
   }
-  // The plugin's settings (Settings.pm), read once while the page is open: the sections of an artist's page to leave out, and
-  // whether covers have the Hi-Res label and a picture narrower than its place blurred sides (classes: page.css). Not read (the server said no): as the settings start.
+  // The plugin's settings (Settings.pm), read once while the page is open: the sections of an artist's page and
+  // the buttons under an album to leave out (HIDDEN), and whether covers have the Hi-Res label and a picture narrower than
+  // its place blurred sides (classes: page.css). Not read (the server said no): as the settings start.
   var HIDDEN = [];
   function readSettings() {
     return once(OPEN, 'settings', function () {
       var root = R;
       return rpc(['qobuzbrowser', 'settings']).then(function (r) {
-        HIDDEN = String(r.artistHidden || '').split('|');
+        HIDDEN = [r.artistHidden, r.albumHidden].join('|').split('|');
         root.classList.toggle('hrcov', Number(r.hiresOnCovers) === 1);
         root.classList.toggle('blursides', Number(r.blurredSides) === 1);
-      }, function () { HIDDEN = []; });
+      }, function () { HIDDEN = ['credits', 'qobuz']; });
     });
   }
   function shows(key) { return HIDDEN.indexOf(key) < 0; }
@@ -1561,8 +1562,8 @@
       rel.it = tile(rel.row, 'album');
       rel.from = sec ? T[sec.tok] : '';
     });
-    return row.then(function () { return album(rel.it.addr); }).then(function (a) {
-      var it = rel.it;
+    return Promise.all([row.then(function () { return album(rel.it.addr); }), readSettings()]).then(function (x) {
+      var it = rel.it, a = x[0];
       var was = S.REL && S.REL.it === it ? S.REL : {};   // the step's, drawn again
       REL = S.REL = { it: it, a: a, info: was.info || null, arts: !!was.arts };
       if (a.info.goodies) { rowsOf(a.info.goodies); }   // read now, for openGoodies
@@ -1597,19 +1598,24 @@
     sizeRel();
     if (box.children[4]) { box.children[4].focus({ preventScroll: true }); }
   }
+  // The buttons under the album's artists, those there are something for and the settings show
+  function albumLinks(it, a) {
+    var f = a.facts;
+    return [shows('label') && f.label && a.labelAddr && linkPill('rlabel', 'album', f.label, T.PLUGIN_QOBUZ_LABEL + T.COLON + ' ' + f.label),
+      shows('credits') && a.info.cred && linkPill('rcredits', 'people', T.PLUGIN_QOBUZ_PERFORMERS),
+      shows('booklet') && (a.info.book || a.info.goodies) && linkPill('rbook', 'picture_as_pdf', a.info.book ? T.PLUGIN_QOBUZ_BOOKLET : T.PLUGIN_QOBUZ_GOODIES),
+      shows('qobuz') && qobuzAlbum(it) && linkPill('rqobuz', 'open_in_new', 'Qobuz')].filter(Boolean);
+  }
   function relHtml() {
     var it = REL.it, a = REL.a, f = a.facts;
     // two lines of facts: "Album · Classical · 11-12-2026", "21 tracks · 1:07:23 · 24 bits / 48.0 kHz · -1.72 dB" (stereo goes
     // without saying; the last is the album's volume adjustment); a label with no page of its own is a third
     var lines = [[f.type, f.genre, f.date],
       [a.tracks ? a.tracks + ' ' + (a.tracks === 1 ? tr('track') : tr('tracks')) : '', a.tracks && f.length ? f.length.replace(/^0:/, '') : '', f.format && f.format.replace(/ - Stereo$/i, ''), f.gain],
-      [f.label && !a.labelAddr ? T.PLUGIN_QOBUZ_LABEL + T.COLON + ' ' + f.label : '']].map(function (l) {
+      [shows('label') && f.label && !a.labelAddr ? T.PLUGIN_QOBUZ_LABEL + T.COLON + ' ' + f.label : '']].map(function (l) {
       return l.filter(Boolean).map(function (x) { return '<span class="rfact"' + (x === f.gain ? ' title="' + esc(T.ALBUMREPLAYGAIN) + '"' : '') + '>' + esc(x) + '</span>'; }).join(' · ');
     }).filter(Boolean);
-    var links = [f.label && a.labelAddr && linkPill('rlabel', 'album', f.label, T.PLUGIN_QOBUZ_LABEL + T.COLON + ' ' + f.label),
-      a.info.cred && linkPill('rcredits', 'people', T.PLUGIN_QOBUZ_PERFORMERS),
-      (a.info.book || a.info.goodies) && linkPill('rbook', 'picture_as_pdf', a.info.book ? T.PLUGIN_QOBUZ_BOOKLET : T.PLUGIN_QOBUZ_GOODIES),
-      qobuzAlbum(it) && linkPill('rqobuz', 'open_in_new', 'Qobuz')].filter(Boolean);
+    var links = albumLinks(it, a);
     var can = a.tracks > 0;
     return '<div class="rel">' +
       '<div class="rside">' +

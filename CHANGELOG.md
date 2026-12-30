@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.15 — 2026-12-30
+
+### Improvements
+- The buttons under an album (label, Credits, booklet, Qobuz) can each be switched on or off in the settings. Credits and Qobuz start switched off.
+
 ## 0.1.24.14 — 2026-12-30
 
 ### Improvements

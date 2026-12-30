@@ -45,3 +45,15 @@ PLUGIN_QOBUZBROWSER_BLURRED_SIDES
 PLUGIN_QOBUZBROWSER_BLUR_DESC
 	EN	On album and artist pages, where the picture is narrower than the column it is in. Open Qobuz Browser again to see a change.
 	NL	Op album- en artiestenpagina's, waar de afbeelding smaller is dan de kolom waarin die staat. Open Qobuz Browser opnieuw om een wijziging te zien.
+
+PLUGIN_QOBUZBROWSER_ALBUM_LINKS
+	EN	Show under an album
+	NL	Tonen onder een album
+
+PLUGIN_QOBUZBROWSER_ALBUM_LINKS_DESC
+	EN	The buttons under the artists on an album page, for as far as the album has them. Booklet also stands for Qobuz Goodies. Open Qobuz Browser again to see a change.
+	NL	De knoppen onder de artiesten op een albumpagina, voor zover het album ze heeft. Boekje staat ook voor Qobuz Extras. Open Qobuz Browser opnieuw om een wijziging te zien.
+
+PLUGIN_QOBUZBROWSER_OPEN_QOBUZ
+	EN	Qobuz (opens the album at Qobuz)
+	NL	Qobuz (opent het album bij Qobuz)
