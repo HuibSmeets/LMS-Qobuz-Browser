@@ -4,6 +4,14 @@ All notable changes to **Qobuz Browser** are listed here.
 Versions up to 0.1.24 are by CrystalGipsy. Those from 0.1.24.1 on are by hsmeets: the first three numbers are the version by
 CrystalGipsy they are based on.
 
+## 0.1.24.24 — 2026-12-30
+
+### Improvements
+- A label has a page of its own, laid out as an artist's: its latest release, albums, EPs and singles. Where Qobuz has them, with its logo, and the text about it behind the ⓘ.
+
+### Fixes
+- A © at the end of a biography or review shows as one, no longer as "&copy".
+
 ## 0.1.24.23 — 2026-12-30
 
 ### Improvements

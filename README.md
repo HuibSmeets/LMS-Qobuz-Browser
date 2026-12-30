@@ -30,6 +30,7 @@ This is a version by **hsmeets**, based on [the original by CrystalGipsy](https:
 | **Genres on the Home page** | Material's Home rows follow the genres you pick |
 | **Album pages** | Facts and links in one tidy block, movements without the name of their work, larger covers |
 | **Composers** | A classical album lists its composers, each with a page of their own |
+| **Label pages** | A label has a page like an artist's, with its logo and story where Qobuz has them |
 | **Labels and composers in full** | Their lists go on as you scroll, past the first 200 releases |
 | **Missing photos** | Filled in by the Music and Artist Information plugin, if you have it |
 | **Settings** | Choose which parts of artist, album and label pages you see |

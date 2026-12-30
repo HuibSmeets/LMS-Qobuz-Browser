@@ -57,21 +57,25 @@ test('every text of the page that Dutch needs is there', () => {
   Object.keys(nl).forEach((k) => assert(src.split(k).length > 2 || src.includes('"' + k + '"'), 'not on the page any more: ' + k));
 });
 
-test("a label's address", async () => {
-  const env = { HIDDEN: [], readSettings: () => Promise.resolve(), LAB_STEP: 200 }, row = { mat: 1 };
-  const { labelAt, labAddr, listCmd, isPageTop } = load(['shows', 'qobuzId', 'labelAt', 'labAddr', 'listCmd', 'isPageTop'], env);
-  const it = { image: 'https://static.qobuz.com/images/covers/dv/hk/xetru34w7hkdv_600.jpg' }, l = {}, m = {}, no = {};
-  assert.equal((await labelAt(l, row, it)).id, '0-label-xetru34w7hkdv-none-0');
-  assert.equal(l.pages, 1);
-  env.HIDDEN.push('latest', 'eps', 'singles');
-  const a = await labelAt(m, row, it);
-  assert.equal(a.id, '0-label-xetru34w7hkdv-eps-singles-0');
-  assert.equal(labAddr(m, 3).id, '0-label-xetru34w7hkdv-eps-singles-600');
-  assert.equal(await labelAt(no, row, {}), row, 'no id: the plugin\'s row');
-  assert(!no.batch);
+test("a list's address", () => {
+  const { labAddr, listCmd, isPageTop } = load(['labAddr', 'listCmd', 'isPageTop'], { LAB_STEP: 200 });
+  const a = labAddr({ batch: '0-label-xetru34w7hkdv-eps-singles-' }, 3);
+  assert.equal(a.id, '0-label-xetru34w7hkdv-eps-singles-600');
   assert.deepEqual(listCmd(a), { command: ['qobuzbrowser', 'items'], params: ['menu:qobuzbrowser', 'item_id:' + a.id] });
   assert.equal(isPageTop(listCmd(a)), false);
   assert.deepEqual(listCmd({ tag: 't', id: '', genres: 'Jazz' }).params, ['menu:t', 'genres:Jazz']);
+});
+
+test("a label's logo and text", async () => {
+  const asked = [], env = { S: {}, INFO_WAIT: 20, rpc: (c) => { asked.push(c.join(' ')); return env.answer; } };
+  const read = (answer) => { env.answer = answer; env.S.reads = {}; return load(['once', 'kept', 'labelInfo'], env).labelInfo('xyz9'); };
+  assert.deepEqual(await read(Promise.resolve({ text: 'The yellow label', image: 'https://static.qobuz.com/a b.jpg' })),
+    { text: 'The yellow label', image: '/imageproxy/https%3A%2F%2Fstatic.qobuz.com%2Fa%20b.jpg/image_600x600_f' });
+  assert.deepEqual(asked, ['qobuzbrowser labelinfo album:xyz9']);
+  const none = { text: '', image: '' };
+  assert.deepEqual(await read(Promise.resolve({})), none, 'Qobuz has none');
+  assert.deepEqual(await read(Promise.reject(new Error('no'))), none, 'not told');
+  assert.deepEqual(await read(new Promise(() => {})), none, 'too slow: the page goes on');
 });
 
 test('when more of a label comes', () => {
@@ -165,10 +169,10 @@ test('people as pills', () => {
 });
 
 test("a composer's lists go on", () => {
-  const T = { ALBUMS: 'Albums', RELEASE_TYPE_EPS: 'EPs', RELEASE_TYPE_SINGLES: 'Singles' }, HIDDEN = ['singles'];
-  const { artLists, artOpts } = load(['shows', 'labAddr', 'artLists', 'artOpts'], { T, HIDDEN, LAB_STEP: 200 });
+  const T = { ALBUMS: 'Albums', RELEASE_TYPE_EPS: 'EPs', RELEASE_TYPE_SINGLES: 'Singles' }, HIDDEN = ['singles'], ART = {};
+  const { artLists, artOpts } = load(['shows', 'labAddr', 'relsNow', 'artLists', 'artOpts'], { T, HIDDEN, LAB_STEP: 200, ART, ART_RELS: { type: 'art' }, LAB_RELS: { type: 'lab' } });
   const g = (title, head) => ({ title, head, count: 3, items: [], addr: { id: 'row' } });
-  const A = { m: { rows: {} }, groups: [g('Albums', 'Albums (3)'), g('EPs', 'EPs (3)')], by: { id: '42', total: 900 } };
+  const A = { m: { rows: {} }, groups: [g('Albums', 'Albums (3)'), g('EPs', 'EPs (3)')], by: { batch: '0-releases-42-', total: 900 } };
   const lists = artLists(A).map((l) => artOpts(l).list);
   assert.deepEqual(lists.map((l) => l.addr.id), ['0-releases-42-eps-singles-0', '0-releases-42-albums-singles-0']);
   assert.deepEqual([lists[0].total, lists[0].pages, artLists(A)[0].d.more], [900, 1, true]);
@@ -176,6 +180,10 @@ test("a composer's lists go on", () => {
   const few = artOpts(artLists({ ...A, by: null })[0]).list;
   assert.equal(few.addr.id, 'row', "200 or fewer, and an artist: the plugin's row");
   assert(!few.batch);
+  assert.equal(few.type, 'art');
+  ART.label = {};
+  const l = artOpts(artLists({ ...A, by: { batch: '0-label-xyz9-', total: 900 } })[0]).list;
+  assert.deepEqual([l.addr.id, l.type], ['0-label-xyz9-eps-singles-0', 'lab'], "a label's, with the sort kept for labels");
 });
 
 test('a photo from the Music and Artist Information plugin', () => {

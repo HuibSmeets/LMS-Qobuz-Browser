@@ -3,7 +3,7 @@
     <title lang="EN">Qobuz Browser</title>
   </details>
   <plugins>
-    <plugin name="QobuzBrowser" version="0.1.24.23" minTarget="7.9" maxTarget="*">
+    <plugin name="QobuzBrowser" version="0.1.24.24" minTarget="7.9" maxTarget="*">
       <title lang="EN">Qobuz Browser</title>
       <desc lang="EN">Browse Qobuz as a page in Material Skin, using the Qobuz plugin for everything. Based on the version by CrystalGipsy.</desc>
       <desc lang="NL">Blader door Qobuz op een eigen pagina in Material Skin; de Qobuz-plugin doet het werk. Gebaseerd op de versie van CrystalGipsy.</desc>
@@ -15,7 +15,7 @@
       <!-- On EVERY zip rebuild: bump the version (install.xml + here) AND recompute
            this sha (shasum -a 1 QobuzBrowser.zip) — a same-version/stale-sha zip
            won't reinstall. -->
-      <sha>e04ccb920f0eea829a2586bd12f2aa2e0bbca8d8</sha>
+      <sha>f474cc3f7f2dd8bfb7a08dd9d85ab7d35bdfbaf7</sha>
     </plugin>
   </plugins>
 </extensions>
