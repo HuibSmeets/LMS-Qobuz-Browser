@@ -38,6 +38,8 @@ sub initPlugin {
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'homegenres'], [0, 0, 1, \&homeGenres]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'settings'], [0, 1, 1, \&settings]);
 
+	Slim::Control::Request::addDispatch(['qobuzbrowser', 'labelhidden'], [1, 1, 1, \&labelHidden]);
+
 	Plugins::QobuzBrowser::Settings->new() if main::WEBUI;
 
 	$class->SUPER::initPlugin(
@@ -100,6 +102,44 @@ sub settings {
 	$request->addResult('hiresOnCovers', Plugins::QobuzBrowser::Settings::hiresOnCovers());
 	$request->addResult('blurredSides', Plugins::QobuzBrowser::Settings::blurredSides());
 	$request->setStatusDone();
+}
+
+# The releases of an album's label (album: its id) of a type the settings leave out, for the page: their places in the Qobuz
+# plugin's own list of them (its QobuzLabel, read here again from its cache), whose rows don't say their type, and how many
+# that list has.
+sub labelHidden {
+	my $request = shift;
+
+	my %hidden = map { $_ => 1 } Plugins::QobuzBrowser::Settings::artistHidden();
+	my $api = Plugins::Qobuz::Plugin::getAPIHandler($request->client);
+
+	my $done = sub {
+		my $albums = shift || [];
+		$request->addResult('count', scalar @$albums);
+		$request->addResult('hidden', join(',', grep { $hidden{releaseType($albums->[$_])} } 0 .. $#$albums));
+		$request->setStatusDone();
+	};
+
+	$request->setStatusProcessing();
+	$api->getAlbum(sub {
+		my $album = shift;
+		my $label = ref $album && ref $album->{label} && $album->{label}->{id};
+		return $done->() if !$label;
+
+		$api->getLabel(sub {
+			my $result = shift;
+			$done->(ref $result && ref $result->{albums} && $result->{albums}->{items});
+		}, $label);
+	}, $request->getParam('album'));
+}
+
+# An album's type, as the Qobuz plugin tells them apart on an artist's page (its QobuzArtist); '' where Qobuz doesn't say
+# how long it is.
+sub releaseType {
+	my $album = shift;
+	my ($tracks, $secs) = ($album->{tracks_count} || 0, $album->{duration} || 0);
+
+	return $secs >= 1800 || $tracks > 6 ? 'albums' : !$tracks ? '' : $tracks < 4 ? 'singles' : 'eps';
 }
 
 # What Material shows under the page, and every other skin or app shows instead of it: why there is no page. Asked for

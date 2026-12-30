@@ -19,8 +19,8 @@ PLUGIN_QOBUZBROWSER_ARTIST_SECTIONS
 	NL	Tonen op artiestenpagina's
 
 PLUGIN_QOBUZBROWSER_ARTIST_SECTIONS_DESC
-	EN	The play buttons play the songs, or, when songs are not shown, all the releases that are. Albums, EPs and singles are told apart only when the Qobuz plugin groups artist releases by type. Open Qobuz Browser again to see a change.
-	NL	De afspeelknoppen spelen de nummers af of, als nummers niet getoond worden, alle releases die wel getoond worden. Albums, EP's en singles worden alleen onderscheiden als de Qobuz-plugin releases van artiesten op type groepeert. Open Qobuz Browser opnieuw om een wijziging te zien.
+	EN	The play buttons play the songs, or, when songs are not shown, all the releases that are. Albums, EPs and singles are told apart only when the Qobuz plugin groups artist releases by type. The types not shown are also left out of a label's releases. Open Qobuz Browser again to see a change.
+	NL	De afspeelknoppen spelen de nummers af of, als nummers niet getoond worden, alle releases die wel getoond worden. Albums, EP's en singles worden alleen onderscheiden als de Qobuz-plugin releases van artiesten op type groepeert. De typen die niet getoond worden, worden ook weggelaten bij de releases van een label. Open Qobuz Browser opnieuw om een wijziging te zien.
 
 PLUGIN_QOBUZBROWSER_HIRES
 	EN	Hi-Res label

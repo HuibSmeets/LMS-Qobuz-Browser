@@ -1158,7 +1158,21 @@
   }
   function listKind(l) { return l.type === 'sec' ? 'album' : l.type === 'pl' ? 'wide' : l.type === 'ms' ? MS[l.key].kind : l.kind; }
   function loadList(l) {
-    return listTarget(l).then(function (a) { return a ? readList(a, LMS_BATCH_SIZE, listKind(l)) : { count: 0, items: [] }; });
+    return listTarget(l).then(function (a) { return a ? readList(a, LMS_BATCH_SIZE, listKind(l)) : { count: 0, items: [] }; })
+      .then(function (d) { return l.type === 'lab' ? labelShown(l, d) : d; });
+  }
+  // A label's releases without those of a type the settings leave out on an artist's page. Its rows don't say their type: the
+  // server names the places of those to leave out (Plugin.pm: labelHidden). Not told, or of another list: all of them.
+  function labelShown(l, d) {
+    return readSettings().then(function () {
+      if (!l.album || ['albums', 'eps', 'singles'].every(shows)) { return d; }
+      return kept('label ' + l.album, function () { return rpc(['qobuzbrowser', 'labelhidden', 'album:' + l.album]); }).then(function (r) {
+        var out = String(r.hidden == null ? '' : r.hidden).split(',');
+        if (Number(r.count) !== d.count) { return d; }
+        var items = d.items.filter(function (x) { return !x.addr || out.indexOf(x.addr.id.split('.').pop()) < 0; });
+        return { count: items.length, items: items };
+      }, function () { return d; });
+    });
   }
   function listCmd(a) { return { command: [a.tag, 'items'], params: ['menu:' + a.tag].concat(a.genres ? ['genres:' + a.genres] : []) }; }
   // A list opened (See all): once its row is read (reading), Material's tap on it; a Home list, Material's fetchItems on
@@ -1664,10 +1678,11 @@
   }
   // Qobuz's own page for the album (the app, or the website), as Material's Now Playing links a track: Qobuz names a cover
   // after its album ("…/covers/dv/hk/xetru34w7hkdv_600.jpg"), the album's id the page has.
-  function qobuzAlbum(it) {
+  function qobuzId(it) {
     var m = /\/covers\/\w+\/\w+\/(\w+)_\d+\.jpg/.exec(decodeURIComponent(it.big || it.image || ''));
-    return m ? 'https://open.qobuz.com/album/' + m[1] : '';
+    return m ? m[1] : '';
   }
+  function qobuzAlbum(it) { var id = qobuzId(it); return id ? 'https://open.qobuz.com/album/' + id : ''; }
   function relInfo() {
     var x = REL.info, out = '';
     if (x.desc && x.desc.text) {
@@ -2176,7 +2191,7 @@
     if (t.closest('.rinfo-btn') || t.closest('[data-rclose]')) { if (!menuOpen()) { toggleInfo(); } return; }
     if (t.closest('.rcredits')) { tap(REL.a.info.cred, { page: 'credits', cred: { artists: REL.a.artists, tracks: REL.a.tracks } }, e); return; }
     if (t.closest('.rlabel')) {
-      var lab = { type: 'lab', addr: REL.a.labelAddr, kind: 'album', title: REL.a.facts.label, icon: 'album' };
+      var lab = { type: 'lab', addr: REL.a.labelAddr, kind: 'album', title: REL.a.facts.label, icon: 'album', album: qobuzId(REL.it) };
       tap(REL.a.labelAddr, { page: 'list', list: lab, sort: keptSort(lab), q: '' }, e);
       return;
     }

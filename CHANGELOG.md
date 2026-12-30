@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.12 — 2026-12-30
+
+### Improvements
+- A label's releases leave out the release types you chose not to show on artist pages (albums, EPs, singles).
+
 ## 0.1.24.11 — 2026-12-29
 
 ### Improvements
