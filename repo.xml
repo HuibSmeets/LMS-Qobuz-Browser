@@ -3,18 +3,19 @@
     <title lang="EN">Qobuz Browser</title>
   </details>
   <plugins>
-    <plugin name="QobuzBrowser" version="0.1.24.22" minTarget="7.9" maxTarget="*">
+    <plugin name="QobuzBrowser" version="0.1.24.23" minTarget="7.9" maxTarget="*">
       <title lang="EN">Qobuz Browser</title>
-      <desc lang="EN">Browse Qobuz as a page in Material Skin, using the Qobuz plugin for everything</desc>
+      <desc lang="EN">Browse Qobuz as a page in Material Skin, using the Qobuz plugin for everything. Based on the version by CrystalGipsy.</desc>
+      <desc lang="NL">Blader door Qobuz op een eigen pagina in Material Skin; de Qobuz-plugin doet het werk. Gebaseerd op de versie van CrystalGipsy.</desc>
       <category>musicservices</category>
       <url>https://raw.githubusercontent.com/HuibSmeets/LMS-Qobuz-Browser/main/QobuzBrowser.zip</url>
       <icon>https://raw.githubusercontent.com/HuibSmeets/LMS-Qobuz-Browser/main/QobuzBrowser/HTML/EN/plugins/QobuzBrowser/html/images/QobuzBrowserIcon.png</icon>
-      <creator>CrystalGipsy</creator>
+      <creator>hsmeets, based on the version by CrystalGipsy</creator>
       <email></email>
       <!-- On EVERY zip rebuild: bump the version (install.xml + here) AND recompute
            this sha (shasum -a 1 QobuzBrowser.zip) — a same-version/stale-sha zip
            won't reinstall. -->
-      <sha>6357c4d6a5b71bb8183b8fcfb21a2aafdbbb87ac</sha>
+      <sha>e04ccb920f0eea829a2586bd12f2aa2e0bbca8d8</sha>
     </plugin>
   </plugins>
 </extensions>

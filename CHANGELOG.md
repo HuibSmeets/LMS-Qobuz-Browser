@@ -1,7 +1,13 @@
 # Changelog
 
 All notable changes to **Qobuz Browser** are listed here.
-Versions follow `MAJOR.MINOR.PATCH`.
+Versions up to 0.1.24 are by CrystalGipsy. Those from 0.1.24.1 on are by hsmeets: the first three numbers are the version by
+CrystalGipsy they are based on.
+
+## 0.1.24.23 — 2026-12-30
+
+### Improvements
+- The plugin's information, the README and the licence say who made it: hsmeets, based on the version by CrystalGipsy.
 
 ## 0.1.24.22 — 2026-12-30
 
@@ -121,7 +127,7 @@ Versions follow `MAJOR.MINOR.PATCH`.
 
 ## 0.1.24.1 — 2026-12-29
 
-HuibSmeets fork, based on 0.1.24.
+By hsmeets, based on 0.1.24 by CrystalGipsy.
 
 ### Improvements
 - Qobuz Browser's rows on Material's Home follow the genres picked in the genre filter. The last choice counts for the whole server. After updating, open the genre filter and tap OK once.

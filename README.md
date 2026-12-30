@@ -4,6 +4,8 @@ A more modern Material interface for the Qobuz streaming service plugin.
 
 **The Qobuz plugin is needed for it to work.** Qobuz Browser is a UI interface to it only: the Qobuz plugin does the signing in, the browsing and the playing.
 
+This is a version by **hsmeets**, based on [the original by CrystalGipsy](https://github.com/SimonArnold002/LMS-Qobuz-Browser), version 0.1.24. The idea, the design and most of the work are theirs. Please don't report problems with this version to them.
+
 ## Features
 
 | Feature | What it does |
@@ -20,6 +22,20 @@ A more modern Material interface for the Qobuz streaming service plugin.
 | **Qobuz favourites** | Add or remove an album or artist from its menu |
 | **Home shelves** | Four Qobuz lists for Material's Home screen |
 | **Any screen** | Desktop, tablet and phone, in your Material theme |
+
+## What this version adds
+
+| Addition | What it does |
+|---|---|
+| **Genres on the Home page** | Material's Home rows follow the genres you pick |
+| **Album pages** | Facts and links in one tidy block, movements without the name of their work, larger covers |
+| **Composers** | A classical album lists its composers, each with a page of their own |
+| **Labels and composers in full** | Their lists go on as you scroll, past the first 200 releases |
+| **Missing photos** | Filled in by the Music and Artist Information plugin, if you have it |
+| **Settings** | Choose which parts of artist, album and label pages you see |
+| **Dutch** | The page and its settings, where Material is in Dutch |
+
+The settings are in LMS under **Settings → Qobuz Browser**. Every change is in the [changelog](CHANGELOG.md). The pictures below are of the original, so some pages look a little different now.
 
 ## The pages
 
@@ -113,4 +129,4 @@ Open the plugin from **Apps → Qobuz Browser**.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). Original by CrystalGipsy, changes by hsmeets.
