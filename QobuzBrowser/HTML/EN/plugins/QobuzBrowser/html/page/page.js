@@ -339,6 +339,7 @@
       "Nothing matches '%1'": "Niets gevonden voor '%1'", 'Review': 'Recensie', 'track': 'nummer', 'tracks': 'nummers',
       'Favourite Artists': 'Favoriete artiesten', 'Favourite Releases': 'Favoriete releases', 'Favourite Songs': 'Favoriete nummers',
       'My Playlists': 'Mijn afspeellijsten', 'My Purchases': 'Mijn aankopen',
+      'Load more': 'Meer laden', 'Only the first %1 releases are loaded': 'Alleen de eerste %1 releases zijn geladen',
       'Sort': 'Sorteren', "Qobuz's order": 'Volgorde van Qobuz', 'Default order': 'Standaardvolgorde', 'Alphabetically': 'Alfabetisch',
       'By artist and album': 'Op artiest en album', 'Year (newest first)': 'Jaar (nieuwste eerst)', 'Year (oldest first)': 'Jaar (oudste eerst)'
     }
@@ -1175,16 +1176,86 @@
   }
   function listKind(l) { return l.type === 'sec' ? 'album' : l.type === 'pl' ? 'wide' : l.type === 'ms' ? MS[l.key].kind : l.kind; }
   function loadList(l) {
+    if (l.batch) { return labRead(l); }
     return listTarget(l).then(function (a) { return a ? readList(a, LMS_BATCH_SIZE, listKind(l)) : { count: 0, items: [] }; });
   }
-  // Where a label's releases are, from an album (it) of it: the plugin's label row; with release types the settings leave out,
-  // our own list without them, which goes on to 200 of the others (Plugin.pm: labelReleases).
-  function labelAt(row, it) {
+  // ---- A label's releases (l: its list; from an album, it, of it): read 200 of Qobuz's at a time (Plugin.pm: labelReleases),
+  // without the types the settings leave out, more as the end of the list comes near. l.batch: the address of a batch but
+  // for its place; l.album; l.total: how many Qobuz has, of all types; l.pages: the batches read (kept with the step, so Back
+  // to it has them). An album whose id is not known: the plugin's own label row, its first 200.
+  var LAB_STEP = 200, LAB_ALL = 5;   // LAB_ALL: a sort or a search within reads this many batches by itself
+  function labelAt(l, row, it) {
     return readSettings().then(function () {
       var out = ['albums', 'eps', 'singles'].filter(function (k) { return !shows(k); }), id = qobuzId(it);
-      return out.length && id ? { tag: 'qobuzbrowser', id: '0-label-' + id + '-' + out.join('-') } : row;
+      if (!id) { l.addr = row; return row; }
+      l.album = id;
+      l.batch = '0-label-' + id + '-' + (out.join('-') || 'none') + '-';
+      l.pages = 1;
+      l.addr = labAddr(l, 0);
+      return l.addr;
     });
   }
+  function labAddr(l, i) { return { tag: 'qobuzbrowser', id: l.batch + i * LAB_STEP }; }
+  function labMore(l) { return !!l.batch && l.pages * LAB_STEP < (l.total || 0); }
+  // in an order or a search of its own, which is right only over all of them
+  function labWhole() { return !!S.q || S.sort !== 'qobuz'; }
+  // more comes by itself (else by its button)
+  function labGoes(l) { return labMore(l) && !CUR.failed && (!labWhole() || l.pages < LAB_ALL); }
+  // The batches this step has (l.pages), as one list
+  function labRead(l) {
+    var reads = [];
+    for (var i = 0; i < l.pages; i++) { reads.push(readList(labAddr(l, i), LMS_BATCH_SIZE, 'album')); }
+    return Promise.all(reads).then(function (ds) {
+      var items = [].concat.apply([], ds.map(function (d) { return d.items; })), d = { count: items.length, items: items };
+      if (l.total !== undefined) { return d; }
+      return rpc(['qobuzbrowser', 'labeltotal', 'album:' + l.album]).then(function (r) { l.total = Number(r.total) || 0; return d; }, function () { return d; });
+    });
+  }
+  // The next batch, put after the others; in an order or a search of its own, the list drawn again.
+  function labNext() {
+    var my = S, l = S.list, cur = CUR;
+    if (!cur || cur.busy || !labMore(l)) { return; }
+    cur.busy = true;
+    cur.failed = false;
+    readList(labAddr(l, l.pages), LMS_BATCH_SIZE, 'album').then(function (d) {
+      if (my !== S || cur !== CUR || !R) { return; }   // another step is on view: read again when this one is
+      l.pages++;
+      cur.busy = false;
+      cur.d = { count: cur.d.count + d.items.length, items: cur.d.items.concat(d.items) };
+      var box = !labWhole() && R.querySelector('.qmain .xbody ' + (gridOn() ? '.agrid' : '.tracks'));
+      if (box) {
+        box.insertAdjacentHTML('beforeend', d.items.map(function (x) { return gridOn() ? tileHtml(x) : rowHtml(x, view.useRecyclerForLists); }).join(''));
+        settle();
+      } else { redrawX(); }
+      var n = R.querySelector('.qtt .n');
+      if (n) { n.textContent = listCount(); }
+    }).catch(function () {
+      if (my !== S || cur !== CUR || !R) { return; }
+      cur.busy = false;
+      cur.failed = true;
+      settle();
+    });
+  }
+  // The foot of the list: dots while more comes, read as they come near (at once for an order or a search); its button where
+  // more doesn't come by itself.
+  var nearEnd = null;
+  function labFoot() {
+    if (nearEnd) { nearEnd.disconnect(); nearEnd = null; }
+    var f = R.querySelector('.qmain .lfoot'), l = S.list;
+    if (!f || !CUR || !l) { return; }
+    if (!labMore(l)) { f.innerHTML = ''; return; }
+    if (CUR.busy) { f.innerHTML = loading(); return; }
+    if (!labGoes(l)) {
+      f.innerHTML = '<div class="rclose lnote">' + (labWhole() ? '<span>' + esc(tr('Only the first %1 releases are loaded', l.pages * LAB_STEP)) + '</span>' : '') +
+        '<button class="pill" type="button" data-lmore="1">' + mi('expand_more') + '<span>' + esc(tr('Load more')) + '</span></button></div>';
+      return;
+    }
+    f.innerHTML = loading();
+    if (labWhole()) { labNext(); return; }
+    nearEnd = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { labNext(); } }, { root: body(), rootMargin: '0px 0px 800px 0px' });
+    nearEnd.observe(f);
+  }
+  function listCount() { return CUR.d.count + (S.list.batch && labMore(S.list) ? '+' : ''); }
   function listCmd(a) { return { command: [a.tag, 'items'], params: ['menu:' + a.tag].concat(a.id ? ['item_id:' + a.id] : [], a.genres ? ['genres:' + a.genres] : []) }; }
   // A list opened (See all): once its row is read (reading), Material's tap on it; a Home list, Material's fetchItems on
   // its command.
@@ -1201,7 +1272,7 @@
       if (CUR.sorts.indexOf(S.sort) < 0) { S.sort = CUR.sorts[0]; }
       var songs = d.items.length && d.items.every(function (x) { return x.kind === 'track'; });
       CUR.songs = songs;
-      return '<div class="xbody">' + xbody() + '</div>';
+      return '<div class="xbody">' + xbody() + '</div>' + (l.batch ? '<div class="lfoot"></div>' : '');
     });
   }
   // The tools of a list, an album or an artist: the ⋮ that holds them, and the field its Search within opens.
@@ -1250,6 +1321,7 @@
   }
   function xbody() {
     var l = S.list, list = sorted(CUR.d.items.filter(matches));
+    if (!list.length && l.batch && labGoes(l)) { return ''; }   // (more comes: its foot says so)
     if (!list.length) {
       return (l.type === 'pl' ? '<section class="panel">' + head(l.title, 0, null, catChooser(), l.icon) + '</section>' : '') + none();
     }
@@ -2248,7 +2320,7 @@
     if (t.closest('.rcredits')) { tap(REL.a.info.cred, { page: 'credits', cred: { artists: REL.a.artists, tracks: REL.a.tracks } }, e); return; }
     if (t.closest('.rlabel')) {
       var lab = { type: 'lab', addr: null, kind: 'album', title: REL.a.facts.label, icon: 'album' };
-      openList(labelAt(REL.a.labelAddr, REL.it).then(function (a) { lab.addr = a; return a; }), { page: 'list', list: lab, sort: keptSort(lab), q: '' }, e);
+      openList(labelAt(lab, REL.a.labelAddr, REL.it), { page: 'list', list: lab, sort: keptSort(lab), q: '' }, e);
       return;
     }
     if (t.closest('.rqobuz')) { view.click({ id: 'qobuzbrowser:web', weblink: qobuzAlbum(REL.it), title: REL.it.title }, 0, e); return; }
@@ -2256,6 +2328,7 @@
     if (t.closest('.rbook')) { if (!tapWaits()) { openGoodies(t.closest('.rbook')); } return; }
     var ap = t.closest('[data-ap]');
     if (ap) { if (!menuOpen()) { artPlay(ap.getAttribute('data-ap'), e); } return; }
+    if (t.closest('[data-lmore]')) { if (!menuOpen()) { labNext(); labFoot(); } return; }
     var all = t.closest('.rmore');
     if (all) { if (!menuOpen()) { showAll(all.getAttribute('data-all')); } return; }
     var cp = t.closest('.rwho[data-composer]');
@@ -2369,7 +2442,7 @@
     R.querySelector('.qsearch .clr').hidden = !inSearch && !inp.value;
     // Material's title: this step's name alone (a list's count by it), Qobuz at the page's start; Back steps back.
     R.querySelector('.qtt').innerHTML = '<span class="cur">' + esc(S !== REC.get(opened) || (page === 'release' && S.rel.shelf) ? stepName(S) : TITLE) + '</span>' +
-      (page === 'list' && CUR ? '<span class="n">' + CUR.d.count + '</span>' : '');
+      (page === 'list' && CUR ? '<span class="n">' + listCount() + '</span>' : '');
   }
   // New content put in a part of the page, its rows watched (settle).
   function fill(el, html) {
@@ -2382,6 +2455,7 @@
       p.setAttribute('data-w', '1');
       seen.observe(p);
     });
+    labFoot();
   }
 
   // Material's browse view is mounted before this file runs (it loads after main.js); a phone's may come a moment later.

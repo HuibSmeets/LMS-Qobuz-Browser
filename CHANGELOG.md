@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.18 — 2026-12-30
+
+### Improvements
+- A label's list no longer stops at 200 releases: more come as you scroll near its end, 200 of Qobuz's at a time. It opens with one request to Qobuz, where it took up to five. A sort or a search within goes through the label's first 1000 releases by itself, and further with Load more.
+
 ## 0.1.24.17 — 2026-12-30
 
 ### Improvements

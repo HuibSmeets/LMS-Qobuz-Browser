@@ -22,9 +22,6 @@ use Plugins::QobuzBrowser::Settings;
 # The last Qobuz plugin release the page was checked against (its menus are read by row text and order).
 use constant QOBUZ_TESTED => '3.7.6';
 
-# How many times a label's releases are asked for, 200 at a time (labelReleases).
-use constant LABEL_READS => 5;
-
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.qobuzbrowser',
 	defaultLevel => 'WARN',
@@ -40,6 +37,7 @@ sub initPlugin {
 	# [needsClient, isQuery, hasTags, function]
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'homegenres'], [0, 0, 1, \&homeGenres]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'settings'], [0, 1, 1, \&settings]);
+	Slim::Control::Request::addDispatch(['qobuzbrowser', 'labeltotal'], [1, 1, 1, \&labelTotal]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'composers'], [1, 1, 1, \&composers]);
 
 
@@ -164,51 +162,52 @@ sub composer {
 	}, $id);
 }
 
-# The releases of an album's label, without those of the types not wanted ("singles-eps"): the Qobuz plugin's own list of them
-# (its QobuzLabel) holds the first 200 of every type, so more is asked for until there are 200 (or no more; at most LABEL_READS
-# reads). Its address (favourite, below) holds the album's id and the types: a row's place in it stays right when the settings
-# change.
+# 200 of the releases of an album's label from a place ($offset) in Qobuz's list of them, without those of the types not wanted
+# ("singles-eps"; "none"). Each such batch has an address of its own (favourite, below), which holds the album's id, the types
+# and the place: a row's place in it stays right when the settings change or more batches are read.
 sub labelReleases {
-	my ($client, $cb, $args, $albumId, $types) = @_;
+	my ($client, $cb, $args, $albumId, $types, $offset) = @_;
 
 	my %hidden = map { $_ => 1 } split(/-/, $types);
+
+	labelRead($client, $albumId, $offset, sub {
+		my $albums = Plugins::Qobuz::API::Common::_precacheAlbum([ grep { !$hidden{releaseType($_)} } @{shift->{items} || []} ]) || [];
+		$cb->({ items => [ map { Plugins::Qobuz::Plugin::_albumItem($client, $_) } @$albums ] });
+	});
+}
+
+# How many releases the label of an album has (album: its id), for the page: of all types.
+sub labelTotal {
+	my $request = shift;
+
+	$request->setStatusProcessing();
+	labelRead($request->client, $request->getParam('album'), 0, sub {
+		$request->addResult('total', shift->{total} || 0);
+		$request->setStatusDone();
+	});
+}
+
+# Qobuz's answer (its albums) for the label of an album; {} for none. (The first 200 are the Qobuz plugin's own read, its
+# QobuzLabel's, and share its cache.)
+sub labelRead {
+	my ($client, $albumId, $offset, $cb) = @_;
+
 	my $api = Plugins::Qobuz::Plugin::getAPIHandler($client);
-	my $limit = Plugins::Qobuz::API::Common::QOBUZ_DEFAULT_LIMIT();
-	my ($label, @found, %seen, $read);
-	my ($offset, $reads) = (0, 0);
-
-	my $done = sub {
-		undef $read;	# (it holds itself)
-		splice(@found, $limit) if @found > $limit;
-		$cb->({ items => [ map { Plugins::Qobuz::Plugin::_albumItem($client, $_) } @found ] });
-	};
-
-	$read = sub {
-		$reads++;
-		# (the first read is the Qobuz plugin's own, and shares its cache)
-		$api->_get('label/get', sub {
-			my $result = shift;
-			my $albums = ref $result && ref $result->{albums} ? $result->{albums} : {};
-			my @page = @{$albums->{items} || []};
-			my @new = grep { !$seen{$_->{id}}++ } @page;
-
-			push @found, @{Plugins::Qobuz::API::Common::_precacheAlbum([ grep { !$hidden{releaseType($_)} } @new ]) || []};
-			$offset += @page;
-
-			return $done->() if !@new || @found >= $limit || $reads >= LABEL_READS || $offset >= ($albums->{total} || 0);
-			$read->();
-		}, {
-			label_id => $label,
-			extra    => 'albums',
-			limit    => $limit,
-			($offset ? (offset => $offset) : ()),
-		});
-	};
 
 	$api->getAlbum(sub {
 		my $album = shift;
-		$label = ref $album && ref $album->{label} && $album->{label}->{id};
-		$label ? $read->() : $done->();
+		my $label = ref $album && ref $album->{label} && $album->{label}->{id};
+		return $cb->({}) if !$label;
+
+		$api->_get('label/get', sub {
+			my $result = shift;
+			$cb->(ref $result && ref $result->{albums} ? $result->{albums} : {});
+		}, {
+			label_id => $label,
+			extra    => 'albums',
+			limit    => Plugins::Qobuz::API::Common::QOBUZ_DEFAULT_LIMIT(),
+			($offset ? (offset => $offset) : ()),
+		});
 	}, $albumId);
 }
 
@@ -236,12 +235,12 @@ sub handleFeed {
 
 # The page's address for a favourite holds its ids, never its place in the list, which moves when another is removed. LMS reads
 # the 0 (the one item given here) and what follows the dot; $what: all favourites, or the ids as favourites() wrote them. A
-# label's releases have such an address too ("label-<an album's id>-<types not wanted>"), and a composer ("composer-<id>").
+# label's releases have such an address too ("label-<an album's id>-<types not wanted>-<from>"), and a composer ("composer-<id>").
 sub favourite {
 	my ($client, $cb, $args, $what, $n) = @_;
 
-	if ($what =~ /^label-(\w+)-([a-z-]+)$/) {
-		return $cb->({ items => [{ name => cstring($client, 'PLUGIN_QOBUZ_LABEL'), url => \&labelReleases, passthrough => [$1, $2] }] });
+	if ($what =~ /^label-(\w+)-([a-z-]+)-(\d+)$/) {
+		return $cb->({ items => [{ name => cstring($client, 'PLUGIN_QOBUZ_LABEL'), url => \&labelReleases, passthrough => [$1, $2, $3] }] });
 	}
 
 	if ($what =~ /^composer-(\d+)$/) {

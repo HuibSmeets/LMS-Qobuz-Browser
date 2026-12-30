@@ -58,17 +58,34 @@ test('every text of the page that Dutch needs is there', () => {
 });
 
 test("a label's address", async () => {
-  const env = { HIDDEN: [], readSettings: () => Promise.resolve() }, row = { mat: 1 };
-  const { labelAt, listCmd, isPageTop } = load(['shows', 'qobuzId', 'labelAt', 'listCmd', 'isPageTop'], env);
-  const it = { image: 'https://static.qobuz.com/images/covers/dv/hk/xetru34w7hkdv_600.jpg' };
-  assert.equal(await labelAt(row, it), row, 'all types: the plugin\'s row');
+  const env = { HIDDEN: [], readSettings: () => Promise.resolve(), LAB_STEP: 200 }, row = { mat: 1 };
+  const { labelAt, labAddr, listCmd, isPageTop } = load(['shows', 'qobuzId', 'labelAt', 'labAddr', 'listCmd', 'isPageTop'], env);
+  const it = { image: 'https://static.qobuz.com/images/covers/dv/hk/xetru34w7hkdv_600.jpg' }, l = {}, m = {}, no = {};
+  assert.equal((await labelAt(l, row, it)).id, '0-label-xetru34w7hkdv-none-0');
+  assert.equal(l.pages, 1);
   env.HIDDEN.push('latest', 'eps', 'singles');
-  const a = await labelAt(row, it);
-  assert.equal(a.id, '0-label-xetru34w7hkdv-eps-singles');
-  assert.equal(await labelAt(row, {}), row, 'no id: the plugin\'s row');
+  const a = await labelAt(m, row, it);
+  assert.equal(a.id, '0-label-xetru34w7hkdv-eps-singles-0');
+  assert.equal(labAddr(m, 3).id, '0-label-xetru34w7hkdv-eps-singles-600');
+  assert.equal(await labelAt(no, row, {}), row, 'no id: the plugin\'s row');
+  assert(!no.batch);
   assert.deepEqual(listCmd(a), { command: ['qobuzbrowser', 'items'], params: ['menu:qobuzbrowser', 'item_id:' + a.id] });
   assert.equal(isPageTop(listCmd(a)), false);
   assert.deepEqual(listCmd({ tag: 't', id: '', genres: 'Jazz' }).params, ['menu:t', 'genres:Jazz']);
+});
+
+test('when more of a label comes', () => {
+  const S = { sort: 'qobuz', q: '' }, CUR = {};
+  const { labMore, labGoes } = load(['labMore', 'labWhole', 'labGoes'], { S, CUR, LAB_STEP: 200, LAB_ALL: 5 });
+  const l = (pages, total, batch = 'x') => ({ pages, total, batch });
+  assert.deepEqual([l(1, 201), l(1, 200), l(1), l(1, 900, '')].map(labMore), [true, false, false, false]);
+  assert.equal(labGoes(l(9, 5000)), true, "Qobuz's order: on and on");
+  S.sort = 'new';
+  assert.deepEqual([l(4, 5000), l(5, 5000)].map(labGoes), [true, false], 'sorted: five batches by itself');
+  S.sort = 'qobuz'; S.q = 'bach';
+  assert.equal(labGoes(l(5, 5000)), false);
+  S.q = ''; CUR.failed = true;
+  assert.equal(labGoes(l(1, 5000)), false, 'after a failure: its button');
 });
 
 test("an artist's sections and play buttons", async () => {

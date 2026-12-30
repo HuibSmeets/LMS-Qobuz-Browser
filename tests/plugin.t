@@ -109,25 +109,29 @@ subtest 'release types' => sub {
 
 subtest "a label's releases" => sub {
 	my $list = sub {
-		my ($types, %api) = @_;
+		my ($address, %api) = @_;
 		%API = (total => 1000, every => 2, %api);
 		@ASK = ();
 		my ($top, $feed);
-		Plugins::QobuzBrowser::Plugin::handleFeed('cl', sub { $top = shift }, { params => { item_id => "0-label-xyz9-$types.3" } });
+		Plugins::QobuzBrowser::Plugin::handleFeed('cl', sub { $top = shift }, { params => { item_id => "0-label-xyz9-$address.3" } });
 		my $item = $top->{items}[0];
 		$item->{url}->('cl', sub { $feed = shift }, {}, @{$item->{passthrough}});
 		return [ map { $_->{name} } @{$feed->{items}} ];
 	};
 	my $got = sub { my $l = $list->(@_); scalar(@$l) . ' in ' . scalar(@ASK) };
-	is $got->('singles'), '200 in 2', 'filled to 200';
-	ok !exists $ASK[0]{offset}, "first read as the Qobuz plugin's";
-	is $ASK[1]{offset}, 200, 'then the next';
-	ok !(grep { $_ % 2 } @{$list->('singles')}), 'none of the type left out';
-	is $got->('eps-singles', every => 100), '10 in 5', 'gives up after five reads';
-	is $got->('singles', total => 150), '75 in 1', 'a small label';
-	is $got->('singles', repeats => 1), '100 in 2', 'the same page again: stops, none twice';
-	is $got->('singles', fail => 1), '0 in 1', 'no answer';
-	is $got->('singles', noAlbum => 1), '0 in 0', 'no album';
+	is $got->('none-0'), '200 in 1', 'a batch, one read';
+	ok !exists $ASK[0]{offset}, "the first read as the Qobuz plugin's";
+	is $list->('none-400')->[0], 400, 'a later one from its place';
+	is $ASK[0]{offset}, 400, 'asked for from there';
+	is $got->('singles-0'), '100 in 1', 'a type left out: no more reads for it';
+	is $got->('eps-singles-200', every => 100), '2 in 1', 'two types left out';
+	is $got->('none-800', total => 850), '50 in 1', 'the last one';
+	is $got->('none-0', fail => 1), '0 in 1', 'no answer';
+	is $got->('none-0', noAlbum => 1), '0 in 0', 'no album';
+	%API = (total => 1234, every => 2);
+	is command('labeltotal', album => 'xyz9')->{r}{total}, 1234, 'how many there are';
+	%API = (fail => 1);
+	is command('labeltotal', album => 'xyz9')->{r}{total}, 0, 'not known';
 };
 
 subtest 'composers' => sub {
