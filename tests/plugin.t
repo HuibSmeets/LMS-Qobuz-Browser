@@ -1,0 +1,137 @@
+# The plugin's Perl, run without LMS: stand-ins for what it uses of LMS, Material and the Qobuz plugin.
+use strict;
+use warnings;
+use Test::More;
+use FindBin;
+use File::Temp;
+
+our (%PREF, %DISPATCH, @EXEC, $SIGNAL, @QFEED, @ASK, %API);
+
+BEGIN {
+	$SIGNAL = 0;
+	$INC{$_} = 'stand-in' for qw(Slim/Plugin/OPMLBased.pm Slim/Web/Settings.pm Slim/Control/Request.pm Slim/Utils/Log.pm
+		Slim/Utils/Prefs.pm Slim/Utils/PluginManager.pm Slim/Utils/Strings.pm JSON/XS/VersionOneAndTwo.pm URI/Escape.pm
+		Plugins/Qobuz/Plugin.pm Plugins/Qobuz/HomeExtras.pm);
+
+	package main; sub WEBUI () {1} sub INFOLOG () {0}
+	package Slim::Plugin::OPMLBased; sub initPlugin { }
+	package Slim::Web::HTTP::CSRF; sub protectName { $_[1] } sub protectURI { $_[1] }
+	package Slim::Web::Settings; sub new { }
+	sub handler { my ($c, $client, $p) = @_; my ($prefs, @names) = $c->prefs; if ($p->{saveSettings}) { $prefs->set($_, $p->{"pref_$_"}) for @names } $c->beforeRender($p); $p }
+	package Slim::Control::Request;
+	sub addDispatch { $main::DISPATCH{join ' ', @{$_[0]}} = $_[1] }
+	sub executeRequest { my ($client, $cmd, $cb) = @_; push @main::EXEC, $cmd; $cb->(bless({ r => { item_loop => [ {}, { icon => 'own' } ] } }, __PACKAGE__)) }
+	sub getParam { $_[0]{p}{$_[1]} } sub getResults { $_[0]{r} } sub addResult { $_[0]{r}{$_[1]} = $_[2] } sub setStatusDone { $_[0]{done}++ }
+	package StandIn; our $AUTOLOAD; sub is_info { 0 } sub AUTOLOAD { }
+	package Slim::Utils::Log; sub addLogCategory { bless {}, 'StandIn' }
+	sub import { no strict 'refs'; my $p = caller; *{"${p}::logger"} = sub { bless {}, 'StandIn' } }
+	package Prefs; sub init { my ($s, $h) = @_; exists $main::PREF{$_} or $main::PREF{$_} = $h->{$_} for keys %$h } sub get { $main::PREF{$_[1]} } sub set { $main::PREF{$_[1]} = $_[2] }
+	package Slim::Utils::Prefs; sub preferences { bless {}, 'Prefs' }
+	sub import { no strict 'refs'; my $p = caller; *{"${p}::preferences"} = \&preferences }
+	package Slim::Utils::Strings; sub import { no strict 'refs'; my $p = caller; *{"${p}::cstring"} = sub { $_[1] } }
+	package JSON::XS::VersionOneAndTwo; sub import { no strict 'refs'; my $p = caller; *{"${p}::$_"} = sub { } for qw(to_json from_json) }
+	package URI::Escape; sub import { no strict 'refs'; my $p = caller; *{"${p}::$_"} = sub { } for qw(uri_escape uri_unescape) }
+	package Plugins::MaterialSkin::Plugin; sub signalHomeExtraUpdate { $main::SIGNAL++ }
+	package Plugins::MaterialSkin::HomeExtraBase; sub initPlugin { my ($c, %a) = @_; no strict 'refs'; my $t = $a{tag}; *{"${c}::tag"} = sub { $t }; *{"${c}::feed"} = sub { $a{feed} } }
+	package Plugins::Qobuz::HomeExtraBase; our @ISA = ('Plugins::MaterialSkin::HomeExtraBase'); sub handleExtra { push @main::EXEC, 'original'; $_[2]->({}) }
+	package Plugins::Qobuz::Plugin;
+	sub _pluginDataFor { 'qobuz.png' } sub getAPIHandler { bless {}, 'API' } sub _albumItem { +{ name => $_[1]{id} } }
+	sub handleFeed { push @main::QFEED, $_[2]{params}{menu}; $_[1]->({ items => [] }) }
+	package Plugins::Qobuz::API::Common; sub QOBUZ_DEFAULT_LIMIT { 200 } sub QOBUZ_EDITORIAL_EXPIRY { 1 } sub _precacheAlbum { [ @{$_[0]} ] }
+	package API;
+	sub getGenres { $_[1]->({ genres => { items => [ { id => 10, name => 'Klassiek' }, { id => 7, name => 'Soul/Funk/R&B' }, { id => 80, name => 'Jazz' } ] } }) }
+	sub getAlbum { $_[1]->($main::API{noAlbum} ? undef : { label => { id => 77 } }) }
+	# a label of $API{total} releases, a single every $API{every}th place but its multiples
+	sub _get {
+		my ($s, $url, $cb, $p) = @_;
+		push @main::ASK, { url => $url, %$p };
+		return $cb->({ albums => { items => [ { id => 'g' } ] } }) if $url eq 'album/getFeatured';
+		return $cb->() if $main::API{fail};
+		my $from = $main::API{repeats} ? 0 : $p->{offset} || 0;
+		my $to = $from + 199 < $main::API{total} - 1 ? $from + 199 : $main::API{total} - 1;
+		$cb->({ albums => { total => $main::API{total}, items => [ map { +{ id => $_, tracks_count => $_ % $main::API{every} ? 1 : 12, duration => 100 } } $from .. $to ] } });
+	}
+}
+
+# (LMS has the plugin's folder in Plugins/)
+my $inc = File::Temp->newdir;
+mkdir "$inc/Plugins";
+symlink "$FindBin::Bin/../QobuzBrowser", "$inc/Plugins/QobuzBrowser" or die $!;
+unshift @INC, "$inc";
+require Plugins::QobuzBrowser::Plugin;
+require Plugins::QobuzBrowser::HomeExtras;
+Plugins::QobuzBrowser::Plugin->initPlugin;
+Plugins::QobuzBrowser::HomeExtras->initPlugin;
+
+sub command { my ($name, %p) = @_; my $r = bless { p => \%p, r => {} }, 'Slim::Control::Request'; $DISPATCH{"qobuzbrowser $name"}[3]->($r); $r }
+
+subtest 'Home shelves follow the genres' => sub {
+	my $shelf = 'Plugins::QobuzBrowser::HomeNewReleases';
+	my $res;
+	my $draw = sub { @EXEC = (); $shelf->handleExtra('cl', sub { $res = shift }, { index => 0, quantity => 20, features => 'f' }); $EXEC[0] };
+	is $draw->(), 'original', 'none picked: as Qobuz has it';
+	is command('homegenres', genres => 'Klassiek|Soul/Funk/R&B')->{done}, 1, 'picked';
+	is $SIGNAL, 1, 'Home told';
+	command('homegenres', genres => 'Klassiek|Soul/Funk/R&B');
+	is $SIGNAL, 1, 'the same again: not told';
+	is_deeply $draw->(), [ 'QobuzBrowserExtrasnew-releases-full', 'items', 0, 20, 'menu:1', 'genres:Klassiek|Soul/Funk/R&B', 'features:f' ], 'asked for in them';
+	is_deeply [ map { $_->{icon} } @{$res->{item_loop}} ], [ 'qobuz.png', 'own' ], 'icons';
+	@ASK = ();
+	my $feed;
+	$shelf->feed->('cl', sub { $feed = shift }, { params => { genres => 'Klassiek|Soul/Funk/R&B' } });
+	is $ASK[0]{genre_ids}, '10,7', 'both ids';
+	is $feed->{query}{genres}, 'Klassiek|Soul/Funk/R&B', 'its rows keep them';
+	$shelf->feed->('cl', sub { }, { params => { item_id => 3 } });
+	is $QFEED[-1], 'home_heroes_new-releases-full', 'a tile of an unfiltered shelf: that list';
+	command('homegenres', genres => '');
+	is $draw->(), 'original', 'all genres again';
+};
+
+subtest 'settings' => sub {
+	my $S = 'Plugins::QobuzBrowser::Settings';
+	is_deeply command('settings')->{r}, { artistHidden => '', hiresOnCovers => 0, blurredSides => 0 }, 'as they start';
+	$S->handler(undef, { saveSettings => 1, pref_blurredSides => 1, map { ("pref_artist$_" => 1) } qw(Albums Eps Similar) });
+	is_deeply command('settings')->{r}, { artistHidden => 'latest|songs|singles', hiresOnCovers => 0, blurredSides => 1 }, 'saved, a box not ticked too';
+	$S->handler(undef, {});
+	is command('settings')->{r}{artistHidden}, 'latest|songs|singles', 'opening the page changes nothing';
+};
+
+subtest 'release types' => sub {
+	my $t = sub { Plugins::QobuzBrowser::Plugin::releaseType({ tracks_count => $_[0], duration => $_[1] }) };
+	is $t->(3, 1799), 'singles', 'three tracks';
+	is $t->(3, 1800), 'albums', 'three long ones';
+	is $t->(4, 900), 'eps', 'four tracks';
+	is $t->(7, 900), 'albums', 'seven tracks';
+	is $t->(undef, undef), '', 'not known';
+};
+
+subtest "a label's releases" => sub {
+	my $list = sub {
+		my ($types, %api) = @_;
+		%API = (total => 1000, every => 2, %api);
+		@ASK = ();
+		my ($top, $feed);
+		Plugins::QobuzBrowser::Plugin::handleFeed('cl', sub { $top = shift }, { params => { item_id => "0-label-xyz9-$types.3" } });
+		my $item = $top->{items}[0];
+		$item->{url}->('cl', sub { $feed = shift }, {}, @{$item->{passthrough}});
+		return [ map { $_->{name} } @{$feed->{items}} ];
+	};
+	my $got = sub { my $l = $list->(@_); scalar(@$l) . ' in ' . scalar(@ASK) };
+	is $got->('singles'), '200 in 2', 'filled to 200';
+	ok !exists $ASK[0]{offset}, "first read as the Qobuz plugin's";
+	is $ASK[1]{offset}, 200, 'then the next';
+	ok !(grep { $_ % 2 } @{$list->('singles')}), 'none of the type left out';
+	is $got->('eps-singles', every => 100), '10 in 5', 'gives up after five reads';
+	is $got->('singles', total => 150), '75 in 1', 'a small label';
+	is $got->('singles', repeats => 1), '100 in 2', 'the same page again: stops, none twice';
+	is $got->('singles', fail => 1), '0 in 1', 'no answer';
+	is $got->('singles', noAlbum => 1), '0 in 0', 'no album';
+};
+
+subtest 'addresses' => sub {
+	my $top;
+	Plugins::QobuzBrowser::Plugin::handleFeed('cl', sub { $top = shift }, { params => { item_id => '0-favourites.1' } });
+	is $top->{items}[0]{name}, 'PLUGIN_QOBUZ_USER_FAVORITES', 'favourites';
+};
+
+done_testing;

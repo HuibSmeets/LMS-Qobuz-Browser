@@ -1,0 +1,98 @@
+// The page's own logic (page.js), run without Material: functions taken from the file by name, with stand-ins.
+'use strict';
+const fs = require('fs'), path = require('path'), assert = require('assert'), test = require('node:test');
+const src = fs.readFileSync(path.join(__dirname, '../QobuzBrowser/HTML/EN/plugins/QobuzBrowser/html/page/page.js'), 'utf8');
+
+// A function of the page, by its name (they are indented by two).
+function fn(name) {
+  const i = src.indexOf('  function ' + name + '(');
+  assert(i >= 0, 'no function ' + name + ' in page.js');
+  const line = src.slice(i, src.indexOf('\n', i));
+  return (/\}(\s*\/\/.*)?$/.test(line) ? line : src.slice(i, src.indexOf('\n  }\n', i) + 4)) + '\n';
+}
+function own() { const i = src.indexOf('  var OWN = {'); return src.slice(i, src.indexOf('\n  };\n', i) + 6); }
+// the named functions, among the stand-ins (env), as an object; run: more code in their scope
+function load(names, env, run) {
+  const keys = Object.keys(env || {});
+  return new Function(...keys, (run || '') + names.map(fn).join('') + 'return {' + names.join(',') + '};')(...keys.map((k) => env[k]));
+}
+
+test('track titles without their work', () => {
+  const { shortTitle } = load(['wordsOf', 'shortTitle']);
+  const rach = 'Serge Rachmaninoff: Piano Concerto No. 1 in F-Sharp Minor, Op. 1';
+  const cases = [
+    ['Piano Concerto No. 1 in F-Sharp Minor, Op. 1: I. Vivace', rach, 'I. Vivace'],
+    ['Il barbiere di Siviglia, Act I: No. 1, Introduzione', 'Gioachino Rossini: Il barbiere di Siviglia, Act I', 'No. 1, Introduzione'],
+    ['Symphony No. 2 - Allegro maestoso', 'Gustav Mahler: Symphony No. 2 in C minor “Resurrection Symphony” in C Minor, 900240', 'Allegro maestoso'],
+    ['Mozart: Horn Concerto No. 4 in E-Flat Major, K. 495: III. Rondo. Allegro vivace', 'Wolfgang Amadeus Mozart: Horn Concerto No. 4 in E-Flat Major, K. 495', 'III. Rondo. Allegro vivace'],
+    ['Má vlast – Vltava', 'Bedřich Smetana: Ma Vlast', 'Vltava'],
+    // not the work's name: whole
+    ['Vocalise, Op. 34, No. 14 (Arr. Trifonov for Piano)', 'Serge Rachmaninoff: Vocalise, Op. 34, No. 14', 'Vocalise, Op. 34, No. 14 (Arr. Trifonov for Piano)'],
+    ['No. 25, The Call of the Dairy Maid', 'Geirr Tveitt: Fifty Folk Tunes from Hardanger, Op. 150', 'No. 25, The Call of the Dairy Maid'],
+    ['Piano Concerto No. 3 in D Minor, Op. 30: I. Allegro', rach, 'Piano Concerto No. 3 in D Minor, Op. 30: I. Allegro'],
+    ['Piano Concerto No. 1 in F-Sharp Minor, Op. 1', rach, 'Piano Concerto No. 1 in F-Sharp Minor, Op. 1'],
+    ['Interlude: Night', 'Disc 1', 'Interlude: Night'],
+    ['Piano Concerto No. 1 in F-Sharp Minor, Op. 1: ', rach, 'Piano Concerto No. 1 in F-Sharp Minor, Op. 1: ']
+  ];
+  cases.forEach(([title, head, want]) => assert.equal(shortTitle(title, head), want));
+});
+
+test('translations', () => {
+  const material = { More: 'Meer' }, state = { lang: 'nl' };
+  const env = { store: { state }, i18n: (s, v) => (material[s] || s).replace('%1', v === undefined ? '%1' : v) };
+  const { tr } = load(['tr'], env, own());
+  assert.equal(tr('My Stuff'), 'Mijn Qobuz');
+  assert.equal(tr('More'), 'Meer');
+  assert.equal(tr("Nothing matches '%1'", 'bach'), "Niets gevonden voor 'bach'");
+  material.Discover = 'Van Material';
+  assert.equal(tr('Discover'), 'Van Material', "Material's own comes first");
+  state.lang = 'en-GB';
+  assert.equal(tr('My Stuff'), 'My Stuff');
+  state.lang = undefined;
+  assert.equal(tr('My Stuff'), 'My Stuff');
+});
+
+test('every text of the page that Dutch needs is there', () => {
+  const nl = new Function(own() + 'return OWN.nl;')();
+  Object.keys(nl).forEach((k) => assert(src.split(k).length > 2 || src.includes('"' + k + '"'), 'not on the page any more: ' + k));
+});
+
+test("a label's address", async () => {
+  const env = { HIDDEN: [], readSettings: () => Promise.resolve() }, row = { mat: 1 };
+  const { labelAt, listCmd, isPageTop } = load(['shows', 'qobuzId', 'labelAt', 'listCmd', 'isPageTop'], env);
+  const it = { image: 'https://static.qobuz.com/images/covers/dv/hk/xetru34w7hkdv_600.jpg' };
+  assert.equal(await labelAt(row, it), row, 'all types: the plugin\'s row');
+  env.HIDDEN.push('latest', 'eps', 'singles');
+  const a = await labelAt(row, it);
+  assert.equal(a.id, '0-label-xetru34w7hkdv-eps-singles');
+  assert.equal(await labelAt(row, {}), row, 'no id: the plugin\'s row');
+  assert.deepEqual(listCmd(a), { command: ['qobuzbrowser', 'items'], params: ['menu:qobuzbrowser', 'item_id:' + a.id] });
+  assert.equal(isPageTop(listCmd(a)), false);
+  assert.deepEqual(listCmd({ tag: 't', id: '', genres: 'Jazz' }).params, ['menu:t', 'genres:Jazz']);
+});
+
+test("an artist's sections and play buttons", async () => {
+  const T = { SONGS: 'Nummers', ALBUMS: 'Albums', RELEASE_TYPE_EPS: 'EPs', RELEASE_TYPE_SINGLES: 'Singles', PLUGIN_QOBUZ_SIMILAR_ARTISTS: 'Vergelijkbaar' };
+  const HIDDEN = [], calls = [], S = { sort: 'qobuz' };
+  const album = (t, playable = true) => ({ kind: 'album', title: t, playable, addr: { id: '5.' + t, mat: { id: t } } });
+  const group = (t, ...items) => ({ title: t, head: t + ' (1)', count: items.length, items, addr: {} });
+  const ART = { m: { rows: { Nummers: { id: '9', mat: { id: 'songs' } }, Vergelijkbaar: { mat: {} } } },
+    groups: [group('Albums', album('B'), album('A'), album('soon', false)), group('EPs', album('E')), group('Singles', album('S'))] };
+  const env = { T, HIDDEN, S, ART, view: { itemAction: (...x) => calls.push(['item', x[0], x[1].id]) }, tapWaits: () => false, tr: (x) => x, failed: (e) => { throw e; },
+    PLAY_ACTION: 0, INSERT_ACTION: 1, ADD_ACTION: 2, PLAY_SHUFFLE_ACTION: 3, SHOW_IMAGE_ACTION: 9, bus: { $emit() { } },
+    sorted: (l) => (S.sort === 'alpha' ? l.slice().sort((x, y) => x.title.localeCompare(y.title)) : l), rpc: (c) => { calls.push(c); return Promise.resolve(); },
+    browseDoList: (v, m, act) => calls.push(['list', act, m.map((x) => x.params.item_id).join()]), browseDoListAction: (v, m, act) => calls.push(['shuffled', act, m.length]) };
+  const { artLists, artPlay } = load(['shows', 'artLists', 'artSorted', 'artPlays', 'playMat', 'act', 'artPlay'], env);
+  const names = () => artLists(ART).map((l) => l.title).join();
+  const play = (n) => { calls.length = 0; artPlay(n); return calls[0]; };
+  assert.equal(names(), 'Nummers,Albums,EPs,Singles,Vergelijkbaar');
+  assert.deepEqual(play('play'), ['item', 0, 'songs']);
+  HIDDEN.push('latest', 'songs', 'singles');
+  assert.equal(names(), 'Albums,EPs,Vergelijkbaar');
+  assert.deepEqual(play('play'), ['list', 0, '5.B,5.A,5.E']);
+  assert.deepEqual(play('insert'), ['list', 1, '5.E,5.A,5.B']);
+  play('shuffle'); await null; await null;
+  assert.deepEqual(calls, [['playlist', 'shuffle', 1], ['shuffled', 0, 3]]);
+  S.sort = 'alpha';
+  assert.deepEqual(play('play'), ['list', 0, '5.A,5.B,5.E']);
+});

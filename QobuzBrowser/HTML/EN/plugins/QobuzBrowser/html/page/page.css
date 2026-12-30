@@ -160,16 +160,18 @@
 /* A row of tiles scrolling sideways, Material's Home row: 4px in, 8px between tiles; a tile Material's width (--rw) and
    height (--rh), its cover 5px narrower with 9px corners, its words 19px narrower, centred, the title in the standard size,
    the subtitle in the small one at 0.7. */
-.scroller { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 4px 4px 0; scrollbar-width: thin; }
-.gi { position: relative; flex: 0 0 auto; width: var(--rw); padding-top: 2px; text-align: center; cursor: pointer; }
-.scroller .gi { height: var(--rh); }
+.scroller { display: flex; align-items: flex-start; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 4px 4px 0; scrollbar-width: thin; }
+.gi { position: relative; flex: 0 0 auto; width: var(--rw); padding: 2px 0 6px; text-align: center; cursor: pointer; }
+.scroller .gi { min-height: var(--rh); }
 .cov { position: relative; width: calc(var(--rw) - 5px); height: calc(var(--rw) - 5px); margin: 0 auto 5px; border-radius: var(--cr); overflow: hidden; background: var(--hover); }
 /* Every cover is Material's square, a picture of another shape cropped to fill it from its top. */
 .cov img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0%; display: block; }
 .git, .gis { display: block; width: calc(var(--rw) - 19px); margin: 0 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gis { font-size: var(--small); opacity: var(--sub-op); }
+/* a long title takes a second line, and only its own row of tiles is taller for it */
+.git { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; margin-bottom: 2px; }
 /* Credits: a person's tracks under their roles, in full (as many lines as they need), the row as tall as its tallest tile. */
-.scroller.people .gi { height: auto; }
+.scroller.people .gi { min-height: 0; }
 .gis.gtr { white-space: pre-line; }
 .qroot:not(.touch) .gi:hover .cov::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.18); }
 /* An artist: round, as Material's artist tiles. */
@@ -238,8 +240,8 @@
   -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
 /* Material's album grid: its own tile width (--gw, set from the page's width as Material sets it), as many columns as fit,
    spread evenly across the width (its .image-grid-full-width: space-evenly). */
-.agrid { --rw: var(--gw); display: grid; grid-template-columns: repeat(auto-fill, var(--gw)); justify-content: space-evenly; gap: 0; padding: 4px 4px 8px; }
-.agrid .gi { height: var(--gh); }
+.agrid { --rw: var(--gw); display: grid; grid-template-columns: repeat(auto-fill, var(--gw)); justify-content: space-evenly; align-items: start; gap: 0; padding: 4px 4px 8px; }
+.agrid .gi { min-height: var(--gh); }
 
 .loading { padding: 40px 16px; text-align: center; opacity: 0.6; }
 
@@ -327,7 +329,7 @@
 .rmain > .rlatest { flex: none; margin: 0 0 12px; }   /* a short wide frame: the latest release heads the artist's lists */
 .rmain:has(> .rlist.bio) > .rlatest { display: none; }   /* the biography takes the lists' place, and their head's */
 .rlatest .rlab { font-size: var(--std); color: var(--text); font-weight: bold; margin: 0 0 6px; }   /* a heading: the tile's title size, full colour */
-.rlatest .gi { height: var(--rh); }
+.rlatest .gi { min-height: var(--rh); }
 /* wide: an artist's biography in its own scrolling box, Close and Similar Artists under it, the whole in the frame */
 .qroot.wide .rel.art .rlist.bio { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
 .qroot.wide .rel.art .rlist.bio .rbio { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }

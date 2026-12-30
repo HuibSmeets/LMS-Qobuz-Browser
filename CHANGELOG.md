@@ -3,6 +3,16 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.14 — 2026-12-30
+
+### Improvements
+- A track under a work's heading leaves the work's name out of its title: "I. Vivace". Point at it for the whole title.
+- The page is in Dutch throughout where Material is (My Stuff is Mijn Qobuz).
+- A long title under a cover takes a second line. Point at it for the whole title.
+
+### For whoever makes the releases
+- tools/release.py makes a release, after the tests in tests/.
+
 ## 0.1.24.13 — 2026-12-30
 
 ### Improvements

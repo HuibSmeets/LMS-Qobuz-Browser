@@ -331,7 +331,24 @@
   }
 
   // ------------------------------------------------------------------ Material's helpers
-  function tr() { return i18n.apply(null, arguments); }
+  // The page's own words that Material has no translation for, by language (another language: a list as nl's).
+  var OWN = {
+    nl: {
+      'Discover': 'Ontdekken', 'My Stuff': 'Mijn Qobuz', 'All genres': 'Alle genres',
+      'Search Qobuz': 'Zoeken in Qobuz', 'Search within': 'Zoeken in lijst', 'Recent searches': 'Recente zoekopdrachten',
+      "Nothing matches '%1'": "Niets gevonden voor '%1'", 'Review': 'Recensie', 'track': 'nummer', 'tracks': 'nummers',
+      'Favourite Artists': 'Favoriete artiesten', 'Favourite Releases': 'Favoriete releases', 'Favourite Songs': 'Favoriete nummers',
+      'My Playlists': 'Mijn afspeellijsten', 'My Purchases': 'Mijn aankopen',
+      'Sort': 'Sorteren', "Qobuz's order": 'Volgorde van Qobuz', 'Default order': 'Standaardvolgorde', 'Alphabetically': 'Alfabetisch',
+      'By artist and album': 'Op artiest en album', 'Year (newest first)': 'Jaar (nieuwste eerst)', 'Year (oldest first)': 'Jaar (oudste eerst)'
+    }
+  };
+  // Material's translation; where it has none, ours
+  function tr(str) {
+    var a = [].slice.call(arguments), own = (OWN[String(store.state.lang || '').slice(0, 2).toLowerCase()] || {})[str];
+    if (own && i18n(str) === str) { a[0] = own; }
+    return i18n.apply(null, a);
+  }
   function rpc(cmd) {
     return lmsCommand(view.playerId(), cmd).then(function (r) { return (r && r.data && r.data.result) || {}; });
   }
@@ -1008,7 +1025,7 @@
     return '<div class="' + cls + '" data-r="' + r + '"><div class="cov">' +
       pic(toggleBrowseImageSize(it.image, true), PH[it.kind], true) + badge(it) +
       (it.playable && hov(it.addr) ? '<span class="gbtns">' + hoverHtml(it.addr.mat, false) + '</span>' : '') + imageBtn(it) + '</div>' +
-      '<span class="git">' + esc(it.title) + '</span>' + (it.sub ? '<span class="gis">' + esc(it.sub) + '</span>' : '') +
+      '<span class="git" title="' + esc(it.title) + '">' + esc(it.title) + '</span>' + (it.sub ? '<span class="gis" title="' + esc(it.sub) + '">' + esc(it.sub) + '</span>' : '') +
       (it.tracks ? '<span class="gis gtr">' + esc(it.tracks) + '</span>' : '') + menuBtn(it) + '</div>';
   }
   function head(title, count, more, extra, icon) {
@@ -1616,6 +1633,23 @@
   function stepName(s) {
     return s.page === 'search' ? s.search : s.page === 'credits' ? T.PLUGIN_QOBUZ_PERFORMERS : s.page === 'list' ? s.list.title : s.page === 'release' ? s.rel.from || (s.rel.it ? s.rel.it.title : '') || TITLE : s.page === 'artist' ? s.art.it.title : s.tab === 'mystuff' ? tr('My Stuff') : tr('Discover');
   }
+  // A track's title without the work it stands under (head: "Composer: Work"), where it starts with it: "Piano Concerto No. 1,
+  // Op. 1: I. Vivace" -> "I. Vivace". Its start is what comes before a ": " or a " - ", and is the work's name or the
+  // beginning of it, with or without the composer (their last name too). Compared by their words, whatever the accents and
+  // the punctuation; anything else stays whole.
+  function wordsOf(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []; }
+  function shortTitle(title, head) {
+    var k = head.indexOf(': '), by = k > 0 ? wordsOf(head.slice(0, k)) : [], works = [wordsOf(head)].concat(k > 0 ? [wordsOf(head.slice(k + 2))] : []);
+    var begins = function (w, p) { return p.length <= w.length && p.every(function (x, i) { return x === w[i]; }); };
+    var re = /:\s+|\s+[-\u2013\u2014]\s+/g, m, out = title;
+    while ((m = re.exec(title))) {
+      var start = wordsOf(title.slice(0, m.index)), rest = title.slice(m.index + m[0].length).trim();
+      if (!start.length || !rest) { continue; }
+      var last = by.length && start[0] === by[by.length - 1] ? start.slice(1) : null;
+      if (works.some(function (w) { return begins(w, start) || (last && begins(w, last)); })) { out = rest; }
+    }
+    return out;
+  }
   function relMain() {
     var a = REL.a, it = REL.it;
     if (S.info && hasInfo(a) && REL.info) { return relInfo(); }
@@ -1631,7 +1665,9 @@
     // search within: the tracks it matches (title or artist), and the headings over them
     var hit = function (x) { return !S.q || matches({ title: x.title, sub: x.artist || '', addr: x.addr }); };
     if (S.q && !tracks.some(hit)) { return none(); }
+    var under = '';   // the heading a track stands under
     var html = a.flow.map(function (x, i) {
+      if (!x.kind) { under = x.head || ''; }
       if (x.head) {
         var list = [];
         for (var j = i + 1; j < a.flow.length && a.flow[j].kind; j++) { list.push(a.flow[j]); }
@@ -1639,13 +1675,13 @@
         var own = x.addr ? x : list.length === 1 ? list[0] : list.length === a.tracks ? it : x, play = canPlay(own.addr && own.addr.mat);
         // (a copy of the item, as other rows have it too: Material's grey card is on this one alone)
         var hd = x.addr || play ? { kind: own.kind, addr: Object.assign({}, own.addr, { mat: Object.assign({}, own.addr.mat), hover: hov((list[0] || own).addr) }), playable: play } : null, r = hd ? REG.push(hd) - 1 : -1;
-        return '<div class="rhd' + (hd && hd.playable ? ' rplay' : '') + '"' + (hd ? ' data-r="' + r + '"' : '') + '><span class="t">' + esc(x.head) + '</span>' +
+        return '<div class="rhd' + (hd && hd.playable ? ' rplay' : '') + '"' + (hd ? ' data-r="' + r + '"' : '') + '><span class="t" title="' + esc(x.head) + '">' + esc(x.head) + '</span>' +
           (hd ? '<span class="grow"></span>' + rowBtns(hd, view.useRecyclerForLists) + menuBtn(hd) : '') + '</div>';
       }
       if (!x.kind || !hit(x)) { return ''; }
       var t = { kind: 'track', sub: showArt ? x.artist : '', addr: x.addr, playable: canPlay(x.addr && x.addr.mat) };
       var rr = REG.push(t) - 1;
-      return '<div class="trk rtrk' + (x.off ? ' off' : '') + '" data-r="' + rr + '"><span class="tnum">' + formatTrackNum({ tracknum: x.n, disc: x.disc, disccount: a.discs }) + '</span><span class="tx"><span class="t">' + esc(x.title) + '</span>' +
+      return '<div class="trk rtrk' + (x.off ? ' off' : '') + '" data-r="' + rr + '"><span class="tnum">' + formatTrackNum({ tracknum: x.n, disc: x.disc, disccount: a.discs }) + '</span><span class="tx"><span class="t" title="' + esc(x.title) + '">' + esc(under ? shortTitle(x.title, under) : x.title) + '</span>' +
         (t.sub ? '<span class="s">' + esc(t.sub) + '</span>' : '') + '</span>' + rowBtns(t, view.useRecyclerForLists) + menuBtn(t) + '</div>';
     }).join('');
     return '<section class="panel"><div class="tracks">' + html + '</div></section>';
