@@ -4,6 +4,11 @@ All notable changes to **Qobuz Browser** are listed here.
 Versions up to 0.1.24 are by CrystalGipsy. Those from 0.1.24.1 on are by hsmeets: the first three numbers are the version by
 CrystalGipsy they are based on.
 
+## 0.1.24.25 — 2026-12-30
+
+### Fixes
+- A label's page no longer asks Qobuz for a logo and a text: Qobuz refuses that to the Qobuz plugin.
+
 ## 0.1.24.24 — 2026-12-30
 
 ### Improvements

@@ -339,7 +339,7 @@
       "Nothing matches '%1'": "Niets gevonden voor '%1'", 'Review': 'Recensie', 'track': 'nummer', 'tracks': 'nummers',
       'Favourite Artists': 'Favoriete artiesten', 'Favourite Releases': 'Favoriete releases', 'Favourite Songs': 'Favoriete nummers',
       'My Playlists': 'Mijn afspeellijsten', 'My Purchases': 'Mijn aankopen',
-      'About this label': 'Over dit label', 'Load more': 'Meer laden', 'Only the first %1 releases are loaded': 'Alleen de eerste %1 releases zijn geladen',
+      'Load more': 'Meer laden', 'Only the first %1 releases are loaded': 'Alleen de eerste %1 releases zijn geladen',
       'Sort': 'Sorteren', "Qobuz's order": 'Volgorde van Qobuz', 'Default order': 'Standaardvolgorde', 'Alphabetically': 'Alfabetisch',
       'By artist and album': 'Op artiest en album', 'Year (newest first)': 'Jaar (nieuwste eerst)', 'Year (oldest first)': 'Jaar (oudste eerst)'
     }
@@ -1469,16 +1469,6 @@
     });
   }
   function shows(key) { return HIDDEN.indexOf(key) < 0; }
-  // A label's page is an artist's, with Qobuz's logo of it and its text where there are any (Plugin.pm: label, labelInfo); the
-  // page waits for those no longer than this
-  var INFO_WAIT = 4000;
-  function labelInfo(id) {
-    var read = kept('label ' + id, function () { return rpc(['qobuzbrowser', 'labelinfo', 'album:' + id]); });
-    return Promise.race([read, new Promise(function (ok) { setTimeout(ok, INFO_WAIT); })]).then(function (r) {
-      r = r || {};
-      return { text: String(r.text || ''), image: r.image ? '/imageproxy/' + encodeURIComponent(r.image) + '/image_600x600_f' : '' };
-    }, function () { return { text: '', image: '' }; });
-  }
   // How many releases a composer or a label has (what: the command, its argument)
   function totalOf(cmd, arg) {
     return kept('total ' + arg, function () { return rpc(['qobuzbrowser', cmd, arg]); }).then(function (r) { return Number(r.total) || 0; }, function () { return 0; });
@@ -1486,17 +1476,17 @@
   var ART = null;
   function artistPage() {
     var it = S.art.it, my = S;
-    // a composer (composersOf) or a label: their releases go on past the first 200 (artLists), so how many there are
+    // a composer (composersOf) or a label (its page is an artist's; Plugin.pm: label): their releases go on past the first 200 (artLists), so how many there are
     var own = it.addr.tag === 'qobuzbrowser' ? it.addr.id : '', by = /^0-composer-(\d+)$/.exec(own), lab = /^0-labelpage-(\w+)$/.exec(own);
     var total = by ? totalOf('composertotal', 'id:' + by[1]) : lab ? totalOf('labeltotal', 'album:' + lab[1]) : 0;
-    return Promise.all([artistMenu(it.addr), readSettings(), total, lab ? labelInfo(lab[1]) : null]).then(function (x) {
-      var m = x[0], label = x[3], batch = by ? '0-releases-' + by[1] + '-' : lab ? '0-label-' + lab[1] + '-' : '';
+    return Promise.all([artistMenu(it.addr), readSettings(), total]).then(function (x) {
+      var m = x[0], batch = by ? '0-releases-' + by[1] + '-' : lab ? '0-label-' + lab[1] + '-' : '';
       var rel = m.rows[T.PLUGIN_QOBUZ_RELEASES];
       // Songs and Similar Artists: read when their rows come into view (artRow)
       return (rel ? releaseGroups(rel) : Promise.resolve([])).then(function (groups) {
         if (my !== S) { return ''; }   // another step is on view: this answer is dropped (Material's isCurrentReq)
         var was = S.ART && S.ART.it === it ? S.ART : {};   // the step's, drawn again (Back, a resize)
-        ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, songsAll: was.songsAll, simAll: was.simAll, bio: label ? label.text || null : was.bio !== undefined ? was.bio : null, latest: latestOf(groups), photo: was.photo || undefined, label: label,
+        ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, songsAll: was.songsAll, simAll: was.simAll, bio: was.bio !== undefined ? was.bio : null, latest: latestOf(groups), photo: was.photo || undefined, label: !!lab,
           by: x[2] > LAB_STEP ? { batch: batch, total: x[2] } : null };
         if (sortsNow().indexOf(S.sort) < 0) { S.sort = 'qobuz'; }
         return (S.info && m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? loadBio(ART) : Promise.resolve()).then(artistHtml);
@@ -1514,7 +1504,6 @@
   function loadBio(A) {
     if (A.bio !== null) { return Promise.resolve(); }
     var b = A.m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY];
-    if (!b) { return Promise.resolve(); }
     return menuAt(b).then(function (r) { A.bio = String(r.window.textarea || ''); });
   }
   // An album's or an artist's own pieces: its ⓘ (its name: Review, Biography), its title's line (with its ⋮), the text ⓘ shows
@@ -1560,15 +1549,14 @@
     return '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true">' + (by ? pic(img, 'person').replace('<img ', '<img title="' + esc(by) + '" ') : pic(img, 'person'));
   }
   function artistHtml() {
-    var A = ART, m = A.m, it = A.it, img = A.label ? A.label.image : m.image || it.big || it.image, by = '', icon = A.label ? 'album' : 'person';
-    var info = A.label ? A.label.text && tr('About this label') : m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] && T.PLUGIN_QOBUZ_BIOGRAPHY;
+    var A = ART, m = A.m, it = A.it, img = m.image || it.big || it.image, by = '';
     if (!img && A.photo) { img = A.photo.url; by = A.photo.by; }
     if (!img && !A.label && A.photo === undefined) { findPhoto(A); }
     var facts = A.groups.filter(function (g) { return g.head; }).map(function (g) { return A.by ? g.head.replace(/\)$/, '+)') : g.head; }).join(' · ');
     return '<div class="rel art">' +
       '<div class="rside">' +
         // Qobuz's whole photo, fitted in the cover's square over a blurred copy of itself
-        '<div class="rcov photo">' + (img ? photoHtml(img, by) : pic('', icon)) + (info ? infoBtn(info) : '') + '</div>' +
+        '<div class="rcov photo">' + (img ? photoHtml(img, by) : pic('', A.label ? 'album' : 'person')) + (m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? infoBtn(T.PLUGIN_QOBUZ_BIOGRAPHY) : '') + '</div>' +
         // (no play pills: all of an artist's songs or releases at once is more than anyone plays)
         '<div class="rbar"></div>' +
         '<div class="rinfo">' +
@@ -1648,7 +1636,7 @@
   }
   // The biography in the lists' place (as an album's review): its paragraphs, Close at its foot.
   function bioHtml() {
-    return (ART.label ? textPanel('panel rbio', tr('About this label'), 'album', ART.bio) : textPanel('panel rbio', T.PLUGIN_QOBUZ_BIOGRAPHY, 'person', ART.bio)) + closeHtml();
+    return textPanel('panel rbio', T.PLUGIN_QOBUZ_BIOGRAPHY, 'person', ART.bio) + closeHtml();
   }
   function hasInfo(a) { return !!(a.info.desc || a.info.awards); }
   function release() {

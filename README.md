@@ -30,7 +30,7 @@ This is a version by **hsmeets**, based on [the original by CrystalGipsy](https:
 | **Genres on the Home page** | Material's Home rows follow the genres you pick |
 | **Album pages** | Facts and links in one tidy block, movements without the name of their work, larger covers |
 | **Composers** | A classical album lists its composers, each with a page of their own |
-| **Label pages** | A label has a page like an artist's, with its logo and story where Qobuz has them |
+| **Label pages** | A label has a page like an artist's, with its albums, EPs and singles |
 | **Labels and composers in full** | Their lists go on as you scroll, past the first 200 releases |
 | **Missing photos** | Filled in by the Music and Artist Information plugin, if you have it |
 | **Settings** | Choose which parts of artist, album and label pages you see |
@@ -84,7 +84,7 @@ Songs, albums, EPs and singles, with the biography and similar artists behind th
 
 Tap a composer or the label under an album's cover for all their releases. The list goes on as you scroll.
 
-<img src="docs/images/desktop-composer.jpg" width="408" alt="The page of a composer, with a photo and albums"> <img src="docs/images/desktop-label.jpg" width="408" alt="The releases of a label">
+<img src="docs/images/desktop-composer.jpg" width="408" alt="The page of a composer, with a photo and albums"> <img src="docs/images/desktop-label.jpg" width="408" alt="The page of a label, with its albums and singles">
 
 ### Search
 

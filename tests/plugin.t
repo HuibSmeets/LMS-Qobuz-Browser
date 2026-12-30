@@ -36,10 +36,9 @@ BEGIN {
 	package Plugins::Qobuz::HomeExtraBase; our @ISA = ('Plugins::MaterialSkin::HomeExtraBase'); sub handleExtra { push @main::EXEC, 'original'; $_[2]->({}) }
 	package Plugins::Qobuz::Plugin;
 	sub _pluginDataFor { 'qobuz.png' } sub getAPIHandler { bless {}, 'API' } sub _albumItem { +{ name => $_[1]{id} } }
-	sub _stripHTML { my $t = shift; $t =~ s/<[^>]*>//g; $t }
 	sub handleFeed { push @main::QFEED, $_[2]{params}{menu}; $_[1]->({ items => [] }) }
 	sub QobuzArtist { my ($client, $cb, $p, $args) = @_; $cb->({ items => [ { name => 'PLUGIN_QOBUZ_RELEASES', url => 'search' }, { name => 'SONGS' }, { name => "artist $args->{artistId}" } ] }) }
-	package Plugins::Qobuz::API::Common; sub isClassique { $_[0]{classical} } sub getImageFromImagesHash { $_[1]{large} } sub QOBUZ_DEFAULT_LIMIT { 200 } sub QOBUZ_EDITORIAL_EXPIRY { 1 } sub _precacheAlbum { [ @{$_[0]} ] }
+	package Plugins::Qobuz::API::Common; sub isClassique { $_[0]{classical} } sub QOBUZ_DEFAULT_LIMIT { 200 } sub QOBUZ_EDITORIAL_EXPIRY { 1 } sub _precacheAlbum { [ @{$_[0]} ] }
 	package API;
 	sub getGenres { $_[1]->({ genres => { items => [ { id => 10, name => 'Klassiek' }, { id => 7, name => 'Soul/Funk/R&B' }, { id => 80, name => 'Jazz' } ] } }) }
 	sub getAlbum { $_[1]->($main::API{noAlbum} ? undef : { label => { id => 77 }, %{$main::API{album} || {}} }) }
@@ -51,10 +50,9 @@ BEGIN {
 		return $cb->({ albums => { items => [ { id => 'g' } ] } }) if $url eq 'album/getFeatured';
 		return $cb->() if $main::API{fail};
 		return $cb->({ albums => { total => 900, offset => $main::API{stuck} ? 0 : $p->{offset} || 0, items => [ map { +{ id => $_, tracks_count => $_ % 3 ? 9 : 1, ai_generated => $_ == 1 } } ($p->{offset} || 0) .. ($p->{offset} || 0) + 5 ] } }) if $url eq 'artist/get';
-		return $cb->($main::API{page}) if $url eq 'label/page';
 		my $from = $main::API{repeats} ? 0 : $p->{offset} || 0;
 		my $to = $from + 199 < $main::API{total} - 1 ? $from + 199 : $main::API{total} - 1;
-		$cb->({ %{$main::API{label} || {}}, albums => { total => $main::API{total}, items => [ map { +{ id => $_, tracks_count => $_ % $main::API{every} ? 1 : 12, duration => 100 } } $from .. $to ] } });
+		$cb->({ albums => { total => $main::API{total}, items => [ map { +{ id => $_, tracks_count => $_ % $main::API{every} ? 1 : 12, duration => 100 } } $from .. $to ] } });
 	}
 }
 
@@ -152,21 +150,6 @@ subtest "a label's page" => sub {
 	is scalar(@ASK), 1, 'one read';
 	is_deeply $page->(total => 4, fail => 1), [], 'no answer';
 	is_deeply $page->(noAlbum => 1), [], 'no album';
-};
-
-subtest "a label's logo and text" => sub {
-	my $info = sub { %API = (total => 1, every => 2, @_); @ASK = (); my $r = command('labelinfo', album => 'xyz9'); is $r->{done}, 1, 'answered'; $r->{r} };
-	my ($text, $logo) = ('<p>The yellow label.</p>Since <b>1898</b> ', 'https://static.qobuz.com/dg.png');
-	is_deeply $info->(label => { description => $text, image => { large => $logo } }), { text => "The yellow label.\nSince 1898", image => $logo }, 'with its releases';
-	is scalar(@ASK), 1, 'no more reads';
-	is_deeply $info->(label => { description => undef, image => undef }, page => { description => $text, image => $logo }), { text => "The yellow label.\nSince 1898", image => $logo }, "from Qobuz's page of it";
-	is_deeply [ @{$ASK[1]}{qw(url label_id _sign)} ], [ 'label/page', 77, 1 ], 'asked for, signed';
-	is_deeply $info->(label => { description => 'Own' }, page => { description => 'Other', image => $logo }), { text => 'Own', image => $logo }, 'only what was missing';
-	is_deeply $info->(page => undef), {}, 'refused';
-	is_deeply $info->(page => { description => '', image => {} }), {}, 'none';
-	is_deeply $info->(page => { description => [], image => 'nothing' }), {}, 'something else';
-	is_deeply $info->(fail => 1), {}, 'no answer';
-	is_deeply $info->(noAlbum => 1), {}, 'no album';
 };
 
 subtest 'composers' => sub {

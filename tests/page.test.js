@@ -66,18 +66,6 @@ test("a list's address", () => {
   assert.deepEqual(listCmd({ tag: 't', id: '', genres: 'Jazz' }).params, ['menu:t', 'genres:Jazz']);
 });
 
-test("a label's logo and text", async () => {
-  const asked = [], env = { S: {}, INFO_WAIT: 20, rpc: (c) => { asked.push(c.join(' ')); return env.answer; } };
-  const read = (answer) => { env.answer = answer; env.S.reads = {}; return load(['once', 'kept', 'labelInfo'], env).labelInfo('xyz9'); };
-  assert.deepEqual(await read(Promise.resolve({ text: 'The yellow label', image: 'https://static.qobuz.com/a b.jpg' })),
-    { text: 'The yellow label', image: '/imageproxy/https%3A%2F%2Fstatic.qobuz.com%2Fa%20b.jpg/image_600x600_f' });
-  assert.deepEqual(asked, ['qobuzbrowser labelinfo album:xyz9']);
-  const none = { text: '', image: '' };
-  assert.deepEqual(await read(Promise.resolve({})), none, 'Qobuz has none');
-  assert.deepEqual(await read(Promise.reject(new Error('no'))), none, 'not told');
-  assert.deepEqual(await read(new Promise(() => {})), none, 'too slow: the page goes on');
-});
-
 test('when more of a label comes', () => {
   const S = { sort: 'qobuz', q: '' }, CUR = {};
   const { labMore, labGoes } = load(['labMore', 'labWhole', 'labGoes'], { S, CUR, LAB_STEP: 200, LAB_ALL: 5 });

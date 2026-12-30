@@ -38,7 +38,6 @@ sub initPlugin {
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'homegenres'], [0, 0, 1, \&homeGenres]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'settings'], [0, 1, 1, \&settings]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'labeltotal'], [1, 1, 1, \&labelTotal]);
-	Slim::Control::Request::addDispatch(['qobuzbrowser', 'labelinfo'], [1, 1, 1, \&labelInfo]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'composertotal'], [1, 1, 1, \&composerTotal]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'composers'], [1, 1, 1, \&composers]);
 
@@ -226,54 +225,6 @@ sub label {
 	});
 }
 
-# What Qobuz has on the label of an album (album: its id), for the page: a text and a logo, each only where there is one. They
-# are in the answer its releases came in, or else in Qobuz's own page of the label (one more request, a signed one).
-sub labelInfo {
-	my $request = shift;
-	my $client  = $request->client;
-
-	$request->setStatusProcessing();
-	labelRead($client, $request->getParam('album'), 0, sub {
-		my ($albums, $label) = @_;
-		my %info = labelFacts($label);
-
-		my $done = sub {
-			$request->addResult($_, $info{$_}) foreach sort keys %info;
-			$request->setStatusDone();
-		};
-		return $done->() if !(ref $label && $label->{id}) || ($info{text} && $info{image});
-
-		Plugins::Qobuz::Plugin::getAPIHandler($client)->_get('label/page', sub {
-			%info = (labelFacts(shift), %info);
-			$done->();
-		}, {
-			label_id   => $label->{id},
-			_sign      => 1,
-			_use_token => 1,
-		});
-	});
-}
-
-# (its picture: an address, or several by size)
-sub labelFacts {
-	my $label = shift;
-	return () if ref $label ne 'HASH';
-
-	my $text = $label->{description};
-	$text = !defined $text || ref $text ? '' : $text;
-	$text =~ s{<br\s*/?>|</p>}{\n}ig;
-	$text = Plugins::Qobuz::Plugin::_stripHTML($text);
-	$text =~ s/^\s+|\s+$//g;
-
-	my $image = $label->{image};
-	$image = Plugins::Qobuz::API::Common->getImageFromImagesHash($image) if ref $image eq 'HASH';
-
-	return (
-		(length $text ? (text => $text) : ()),
-		($image && !ref $image && $image =~ m{^https?://} ? (image => $image) : ()),
-	);
-}
-
 # 200 of the releases of an album's label from a place ($offset) in Qobuz's list of them, without those of the types not wanted
 # ("singles-eps"; "none"). Each such batch has an address of its own (favourite, below), which holds the album's id, the types
 # and the place: a row's place in it stays right when the settings change or more batches are read.
@@ -299,7 +250,7 @@ sub labelTotal {
 	});
 }
 
-# Qobuz's answer (its albums, and the label itself) for the label of an album; {} for none. (The first 200 are the Qobuz plugin's own read, its
+# Qobuz's answer (its albums) for the label of an album; {} for none. (The first 200 are the Qobuz plugin's own read, its
 # QobuzLabel's, and share its cache.)
 sub labelRead {
 	my ($client, $albumId, $offset, $cb) = @_;
@@ -313,7 +264,7 @@ sub labelRead {
 
 		$api->_get('label/get', sub {
 			my $result = shift;
-			$cb->(ref $result && ref $result->{albums} ? $result->{albums} : {}, { ref $result eq 'HASH' ? %$result : (), id => $label });
+			$cb->(ref $result && ref $result->{albums} ? $result->{albums} : {});
 		}, {
 			label_id => $label,
 			extra    => 'albums',
