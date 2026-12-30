@@ -3,6 +3,12 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.20 — 2026-12-30
+
+### Improvements
+- Artist and composer pages have no play buttons any more: they put far more in the queue than anyone plays.
+- The ⓘ (a review, a biography) is on the picture, at its lower right corner.
+
 ## 0.1.24.19 — 2026-12-30
 
 ### Improvements

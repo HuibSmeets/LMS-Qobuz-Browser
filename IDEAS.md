@@ -13,7 +13,7 @@ Possible improvements to this fork of Qobuz Browser, for later. Listed on 2026-1
 
 - [ ] **5. Choose the rows on Discover.** Settings to hide rows, as for the artist page.
 - [x] **6. Clickable composers.** Done as buttons under an album's artists, from Qobuz's own track data.
-- [ ] **7. Warning before replacing a large queue.** With songs hidden, Play on an artist's page replaces the queue with every release shown.
+- [x] **7. Warning before replacing a large queue.** Not needed any more: artist and composer pages have no play buttons.
 - [x] **11. Composers past 200 releases.** More as you scroll, as for a label, in the list that More opens.
 
 ## Technical

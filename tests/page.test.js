@@ -88,30 +88,28 @@ test('when more of a label comes', () => {
   assert.equal(labGoes(l(1, 5000)), false, 'after a failure: its button');
 });
 
-test("an artist's sections and play buttons", async () => {
-  const T = { SONGS: 'Nummers', ALBUMS: 'Albums', RELEASE_TYPE_EPS: 'EPs', RELEASE_TYPE_SINGLES: 'Singles', PLUGIN_QOBUZ_SIMILAR_ARTISTS: 'Vergelijkbaar' };
-  const HIDDEN = [], calls = [], S = { sort: 'qobuz' };
-  const album = (t, playable = true) => ({ kind: 'album', title: t, playable, addr: { id: '5.' + t, mat: { id: t } } });
-  const group = (t, ...items) => ({ title: t, head: t + ' (1)', count: items.length, items, addr: {} });
-  const ART = { m: { rows: { Nummers: { id: '9', mat: { id: 'songs' } }, Vergelijkbaar: { mat: {} } } },
-    groups: [group('Albums', album('B'), album('A'), album('soon', false)), group('EPs', album('E')), group('Singles', album('S'))] };
-  const env = { T, HIDDEN, S, ART, view: { itemAction: (...x) => calls.push(['item', x[0], x[1].id]) }, tapWaits: () => false, tr: (x) => x, failed: (e) => { throw e; },
-    PLAY_ACTION: 0, INSERT_ACTION: 1, ADD_ACTION: 2, PLAY_SHUFFLE_ACTION: 3, SHOW_IMAGE_ACTION: 9, bus: { $emit() { } },
-    sorted: (l) => (S.sort === 'alpha' ? l.slice().sort((x, y) => x.title.localeCompare(y.title)) : l), rpc: (c) => { calls.push(c); return Promise.resolve(); },
-    browseDoList: (v, m, act) => calls.push(['list', act, m.map((x) => x.params.item_id).join()]), browseDoListAction: (v, m, act) => calls.push(['shuffled', act, m.length]) };
-  const { artLists, artPlay } = load(['shows', 'artLists', 'artSorted', 'artPlays', 'playMat', 'act', 'artPlay'], env);
-  const names = () => artLists(ART).map((l) => l.title).join();
-  const play = (n) => { calls.length = 0; artPlay(n); return calls[0]; };
-  assert.equal(names(), 'Nummers,Albums,EPs,Singles,Vergelijkbaar');
-  assert.deepEqual(play('play'), ['item', 0, 'songs']);
+test("an artist's sections", () => {
+  const T = { SONGS: 'Nummers', ALBUMS: 'Albums', RELEASE_TYPE_EPS: 'EPs', RELEASE_TYPE_SINGLES: 'Singles', PLUGIN_QOBUZ_SIMILAR_ARTISTS: 'Vergelijkbaar' }, HIDDEN = [];
+  const group = (t) => ({ title: t, head: t + ' (1)', count: 1, items: [], addr: {} });
+  const A = { m: { rows: { Nummers: {}, Vergelijkbaar: {} } }, groups: ['Albums', 'EPs', 'Singles', 'Live'].map(group) };
+  const { artLists } = load(['shows', 'artLists'], { T, HIDDEN });
+  const names = () => artLists(A).map((l) => l.title).join();
+  assert.equal(names(), 'Nummers,Albums,EPs,Singles,Live,Vergelijkbaar');
   HIDDEN.push('latest', 'songs', 'singles');
-  assert.equal(names(), 'Albums,EPs,Vergelijkbaar');
-  assert.deepEqual(play('play'), ['list', 0, '5.B,5.A,5.E']);
-  assert.deepEqual(play('insert'), ['list', 1, '5.E,5.A,5.B']);
-  play('shuffle'); await null; await null;
-  assert.deepEqual(calls, [['playlist', 'shuffle', 1], ['shuffled', 0, 3]]);
-  S.sort = 'alpha';
-  assert.deepEqual(play('play'), ['list', 0, '5.A,5.B,5.E']);
+  assert.equal(names(), 'Albums,EPs,Live,Vergelijkbaar', 'a type we do not know: shown');
+});
+
+test('the info button on the picture itself', () => {
+  const at = (w, h, nw, nh) => {
+    const b = { style: {} }, img = { naturalWidth: nw, naturalHeight: nh, addEventListener() { img.waits = true; } };
+    const c = { clientWidth: w, clientHeight: h, querySelector: (q) => (q === '.rinfo-btn' ? b : img) };
+    load(['placeInfo'], { R: { querySelector: () => c } }).placeInfo();
+    return [b.style.right, b.style.bottom, !!img.waits];
+  };
+  assert.deepEqual(at(400, 400, 600, 600), ['8px', '8px', false]);
+  assert.deepEqual(at(400, 300, 600, 600), ['58px', '8px', false], 'a cover narrower than its place');
+  assert.deepEqual(at(400, 400, 800, 400), ['8px', '108px', false], 'a wide photo');
+  assert.deepEqual(at(400, 400, 0, 0), ['8px', '8px', true], 'not loaded: placed when it is');
 });
 
 test('the buttons under an album', () => {

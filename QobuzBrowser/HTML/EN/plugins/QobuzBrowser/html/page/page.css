@@ -388,12 +388,20 @@
 .pill .svgi { width: 24px; height: 24px; opacity: 1; }
 .qroot:not(.touch) .pill:hover { background: var(--hover); }
 /* Material's ovals (its .context-button) throughout. Where their words don't fit (a cover too narrow for them),
-   each keeps its oval with its icon alone. The review's ⓘ: an oval with its icon, in the active colour while shown. */
+   each keeps its oval with its icon alone. */
 .rbar.ic .pill { min-width: 0; }
 .rbar.ic .pill > span:last-child:not(:first-child) { display: none; }
 .rbar > .pill { flex: 0 0 auto; }
-.rbar .rinfo-btn { min-width: 0; }
-.rbar .rinfo-btn[aria-pressed="true"] { color: var(--active); border-color: var(--active); }
+.rbar:empty { display: none; }   /* an artist's */
+/* The ⓘ on the picture, at its lower right corner (page.js placeInfo): white on dark, so it shows on any picture; the other
+   way round while its text is shown */
+.qroot .rinfo-btn {
+  position: absolute; z-index: 2; right: 8px; bottom: 8px; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; background: rgba(33, 33, 33, 0.72); color: #fff; box-shadow: 0 0 3px rgba(0, 0, 0, 0.45);
+}
+.qroot.touch .rinfo-btn { width: 40px; height: 40px; }
+.qroot:not(.touch) .rinfo-btn:hover { background: rgba(33, 33, 33, 0.92); }
+.qroot .rinfo-btn[aria-pressed="true"] { background: #fff; color: #212121; }
 .rlist { min-width: 0; }
 .rlist .panel { margin-top: 0; }
 .rlist > .panel + .panel { margin-top: 5px; }
@@ -414,7 +422,7 @@
 .rtext p { margin: 8px 0; }
 .rtext .rcred { font-size: var(--small); opacity: var(--sub-op); }
 .rawd { cursor: default; }
-/* The pills under the cover, spread across its width: the first at its left edge, the ⓘ ending at its right. Upright,
+/* The pills under the cover, spread across its width: the first at its left edge, the last ending at its right. Upright,
    centred with the cover; wide, one track row high (the cover is whole rows). */
 .rside > .rbar { align-self: center; width: var(--rcw); justify-content: space-between; gap: 8px; margin-top: 8px; }
 .qroot.wide .rside > .rbar { align-self: flex-start; }

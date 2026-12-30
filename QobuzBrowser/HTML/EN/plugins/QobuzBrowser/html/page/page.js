@@ -1516,7 +1516,7 @@
   // An album's or an artist's own pieces: its ⓘ (its name: Review, Biography), its title's line (with its ⋮), the text ⓘ shows
   // and the Close at its foot.
   function infoBtn(name) {
-    return '<button class="pill rinfo-btn" type="button" aria-pressed="' + S.info + '" aria-label="' + esc(name) + '" title="' + esc(name) + '">' + mi('info_outline') + '</button>';
+    return '<button class="rinfo-btn" type="button" aria-pressed="' + S.info + '" aria-label="' + esc(name) + '" title="' + esc(name) + '">' + mi('info_outline') + '</button>';
   }
   function titleHtml(it) {
     return '<div class="rtl" data-r="' + (REG.push(it) - 1) + '"><h2 class="rt">' + esc(it.title) + '</h2>' + menuBtn(it) + '</div>';
@@ -1529,16 +1529,14 @@
     return '<div class="rclose"><button class="pill" type="button" data-rclose="1">' + mi('close') + '<span>' + esc(tr('Close')) + '</span></button></div>';
   }
   function artistHtml() {
-    var A = ART, m = A.m, it = A.it, img = m.image || it.big || it.image, plays = artPlays(A);
+    var A = ART, m = A.m, it = A.it, img = m.image || it.big || it.image;
     var facts = A.groups.filter(function (g) { return g.head; }).map(function (g) { return A.by ? g.head.replace(/\)$/, '+)') : g.head; }).join(' · ');
     return '<div class="rel art">' +
       '<div class="rside">' +
         // Qobuz's whole photo, fitted in the cover's square over a blurred copy of itself
-        '<div class="rcov photo">' + (img ? '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true">' : '') + pic(img, 'person') + '</div>' +
-        '<div class="rbar">' +
-          (plays.length ? playPills('ap', plays[0].mat) : '') +
-          (m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? infoBtn(T.PLUGIN_QOBUZ_BIOGRAPHY) : '') +
-        '</div>' +
+        '<div class="rcov photo">' + (img ? '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true">' : '') + pic(img, 'person') + (m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? infoBtn(T.PLUGIN_QOBUZ_BIOGRAPHY) : '') + '</div>' +
+        // (no play pills: all of an artist's songs or releases at once is more than anyone plays)
+        '<div class="rbar"></div>' +
         '<div class="rinfo">' +
           titleHtml(Object.assign({}, it, { kind: 'round', big: img })) +
           (facts ? '<div class="rsub">' + esc(facts) + '</div>' : '') +
@@ -1564,28 +1562,6 @@
     });
     add('sim', T.PLUGIN_QOBUZ_SIMILAR_ARTISTS, 'round', 'person');
     return L;
-  }
-  // What the artist's play pills play: the songs; when those are not shown, every release that is, as the rows have them
-  // (sorted), each its own row's play.
-  function artPlays(A) {
-    var L = artLists(A), songs = L.filter(function (l) { return l.key === 'songs'; })[0];
-    if (songs) { return [songs.addr]; }
-    if (typeof browseDoList !== 'function' || typeof browseDoListAction !== 'function') { return []; }
-    return [].concat.apply([], L.filter(function (l) { return l.kind === 'album'; }).map(function (l) { return artSorted(l, l.d.items); }))
-      .filter(function (x) { return x.playable; }).map(function (x) { return x.addr; });
-  }
-  // A play pill tapped: the songs' own play; releases, as Material plays the items selected in a list (browseDoList: one after
-  // the other; put in after the track playing, the last goes first).
-  function artPlay(name, ev) {
-    var plays = artPlays(ART), songs = ART.m.rows[T.SONGS];
-    if (!plays.length) { return; }
-    if (plays[0] === songs) { act(songs, name, ev); return; }
-    if (tapWaits()) { return; }
-    var mats = plays.map(playMat);
-    if (name === 'shuffle') { rpc(['playlist', 'shuffle', 1]).then(function () { browseDoListAction(view, mats, PLAY_ACTION); }).catch(failed); return; }
-    if (name === 'insert') { mats.reverse(); }
-    browseDoList(view, mats, { play: PLAY_ACTION, insert: INSERT_ACTION, add: ADD_ACTION }[name]);
-    if (name !== 'play') { bus.$emit('showMessage', tr('Adding tracks...')); }
   }
   function artOpts(l) {
     var list = l.addr ? { type: 'art', addr: l.addr, kind: l.kind, title: l.title, icon: l.icon } : null;
@@ -1726,10 +1702,8 @@
     return '<div class="rel">' +
       '<div class="rside">' +
         // whole, over a blurred copy of itself where the side is wider than it (sizeRel), as an artist's photo
-        '<div class="rcov photo">' + (it.big || it.image ? '<img class="blur" src="' + esc(it.big || it.image) + '" alt="" aria-hidden="true">' : '') + pic(it.big || it.image, 'album') + badge(it) + '</div>' +
-        '<div class="rbar">' + (can ? playPills('rp', it.addr && it.addr.mat) : '') +
-          (hasInfo(a) ? infoBtn(tr('Review')) : '') +
-        '</div>' +
+        '<div class="rcov photo">' + (it.big || it.image ? '<img class="blur" src="' + esc(it.big || it.image) + '" alt="" aria-hidden="true">' : '') + pic(it.big || it.image, 'album') + badge(it) + (hasInfo(a) ? infoBtn(tr('Review')) : '') + '</div>' +
+        '<div class="rbar">' + (can ? playPills('rp', it.addr && it.addr.mat) : '') + '</div>' +
         '<div class="rinfo">' +
           titleHtml(it) +
           lines.map(function (l) { return '<div class="rsub">' + l + '</div>'; }).join('') +
@@ -1906,12 +1880,27 @@
     }
     bar.classList.remove('ic');
     bar.classList.toggle('ic', bar.scrollWidth > bar.clientWidth + 1);
+    placeInfo();
     // Wide: the list ends on the track row level with the facts' last line (an artist's lists: the frame's height).
     var list = rel.querySelector('.rlist');
     if (art) { R.style.setProperty('--rlh', 'none'); return; }
     if (!wide || !last) { return; }
     var lr = last.getBoundingClientRect();
     R.style.setProperty('--rlh', (Math.floor((lr.bottom + side.scrollTop - 12 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
+  }
+  // The ⓘ at the lower right corner of the picture itself, which can be smaller than its place (.rcov.photo: whole in it).
+  function placeInfo() {
+    var c = R && R.querySelector('.qmain .rcov'), b = c && c.querySelector('.rinfo-btn'), img = c && c.querySelector('img:not(.blur)');
+    if (!b) { return; }
+    var w = c.clientWidth, h = c.clientHeight, x = 0, y = 0;
+    if (img && !img.naturalWidth) { img.addEventListener('load', placeInfo, { once: true }); }
+    if (img && img.naturalWidth) {
+      var k = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+      x = (w - img.naturalWidth * k) / 2;
+      y = (h - img.naturalHeight * k) / 2;
+    }
+    b.style.right = Math.round(x + 8) + 'px';
+    b.style.bottom = Math.round(y + 8) + 'px';
   }
   var ROW = 47, REL_FACTS = 218, BAR_GAP = 8;   // BAR_GAP: page.css .rside > .rbar margin-top
   // ⓘ: the review (an artist's biography) in the lists' place, brought into view; Close puts the page back where it was.
@@ -2342,8 +2331,6 @@
     if (t.closest('.rqobuz')) { view.click({ id: 'qobuzbrowser:web', weblink: qobuzAlbum(REL.it), title: REL.it.title }, 0, e); return; }
     if (t.closest('.rbook') && REL.a.info.book) { tap(REL.a.info.book, null, e); return; }
     if (t.closest('.rbook')) { if (!tapWaits()) { openGoodies(t.closest('.rbook')); } return; }
-    var ap = t.closest('[data-ap]');
-    if (ap) { if (!menuOpen()) { artPlay(ap.getAttribute('data-ap'), e); } return; }
     if (t.closest('[data-lmore]')) { if (!menuOpen()) { labNext(); labFoot(); } return; }
     var all = t.closest('.rmore');
     if (all) { if (!menuOpen()) { showAll(all.getAttribute('data-all')); } return; }
