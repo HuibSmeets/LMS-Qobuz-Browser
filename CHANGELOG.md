@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.21 — 2026-12-30
+
+### Fixes
+- The ⓘ on a picture stays readable when pointed at while its text is shown. It was dark on dark.
+
 ## 0.1.24.20 — 2026-12-30
 
 ### Improvements
