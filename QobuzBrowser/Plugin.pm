@@ -40,6 +40,7 @@ sub initPlugin {
 	# [needsClient, isQuery, hasTags, function]
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'homegenres'], [0, 0, 1, \&homeGenres]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'settings'], [0, 1, 1, \&settings]);
+	Slim::Control::Request::addDispatch(['qobuzbrowser', 'composers'], [1, 1, 1, \&composers]);
 
 
 	Plugins::QobuzBrowser::Settings->new() if main::WEBUI;
@@ -105,6 +106,62 @@ sub settings {
 	$request->addResult('hiresOnCovers', Plugins::QobuzBrowser::Settings::hiresOnCovers());
 	$request->addResult('blurredSides', Plugins::QobuzBrowser::Settings::blurredSides());
 	$request->setStatusDone();
+}
+
+# A classical album's composers (album: its id), for the page: each once, as they come in its tracks. (Any other album's are
+# its songs' writers, often a dozen.)
+sub composers {
+	my $request = shift;
+
+	$request->setStatusProcessing();
+	Plugins::Qobuz::Plugin::getAPIHandler($request->client)->getAlbum(sub {
+		my $album = shift;
+		my (@found, %seen);
+
+		if (ref $album && ref $album->{tracks} && Plugins::Qobuz::API::Common::isClassique($album)) {
+			foreach my $composer (map { $_->{composer} } @{$album->{tracks}->{items} || []}) {
+				next unless ref $composer && $composer->{id} && $composer->{name};
+				next if $seen{$composer->{id}}++ || $seen{lc $composer->{name}}++;
+				push @found, { id => $composer->{id}, name => $composer->{name} };
+			}
+		}
+
+		$request->addResult('composers', \@found);
+		$request->setStatusDone();
+	}, $request->getParam('album'));
+}
+
+# A composer's page: the Qobuz plugin's own for an artist, whose releases are only those they play on themselves; here all
+# that Qobuz has under their name, by type as there. Its address (favourite, below) holds their id.
+sub composer {
+	my ($client, $cb, $args, $id) = @_;
+
+	Plugins::Qobuz::Plugin::getAPIHandler($client)->getArtist(sub {
+		my $artist = shift;
+		my $qobuz = preferences('plugin.qobuz');
+		my @albums = grep { !($qobuz->get('hideAI') && $_->{ai_generated}) } @{ref $artist && ref $artist->{albums} && $artist->{albums}->{items} || []};
+
+		my %of;
+		push @{$of{releaseType($_) || 'albums'}}, Plugins::Qobuz::Plugin::_albumItem($client, $_) foreach @albums;
+
+		my @releases;
+		foreach ([ albums => 'ALBUMS' ], [ eps => 'RELEASE_TYPE_EPS' ], [ singles => 'RELEASE_TYPE_SINGLES' ]) {
+			my $items = $of{$_->[0]} || next;
+			push @releases, { name => cstring($client, $_->[1]) . ' (' . scalar(@$items) . ')', type => 'header', playall => 1, items => $items } if $qobuz->get('groupReleases');
+			push @releases, @$items;
+		}
+
+		Plugins::Qobuz::Plugin::QobuzArtist($client, sub {
+			my $feed = shift;
+			my ($row) = grep { ($_->{name} || '') eq cstring($client, 'PLUGIN_QOBUZ_RELEASES') } @{ref $feed && $feed->{items} || []};
+
+			if ($row && @releases) {
+				$row->{items} = \@releases;
+				delete $row->{url};
+			}
+			$cb->($feed);
+		}, $args, { artistId => $id });
+	}, $id);
 }
 
 # The releases of an album's label, without those of the types not wanted ("singles-eps"): the Qobuz plugin's own list of them
@@ -179,12 +236,16 @@ sub handleFeed {
 
 # The page's address for a favourite holds its ids, never its place in the list, which moves when another is removed. LMS reads
 # the 0 (the one item given here) and what follows the dot; $what: all favourites, or the ids as favourites() wrote them. A
-# label's releases have such an address too ("label-<an album's id>-<types not wanted>").
+# label's releases have such an address too ("label-<an album's id>-<types not wanted>"), and a composer ("composer-<id>").
 sub favourite {
 	my ($client, $cb, $args, $what, $n) = @_;
 
 	if ($what =~ /^label-(\w+)-([a-z-]+)$/) {
 		return $cb->({ items => [{ name => cstring($client, 'PLUGIN_QOBUZ_LABEL'), url => \&labelReleases, passthrough => [$1, $2] }] });
+	}
+
+	if ($what =~ /^composer-(\d+)$/) {
+		return $cb->({ items => [{ name => cstring($client, 'PLUGIN_QOBUZBROWSER_COMPOSERS'), url => \&composer, passthrough => [$1] }] });
 	}
 
 	my ($name, $image, $song, $album, $title, $artist) = $what eq 'favourites' ? () : @{from_json(uri_unescape($what))};

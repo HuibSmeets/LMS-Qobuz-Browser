@@ -21,7 +21,7 @@ BEGIN {
 	package Slim::Control::Request;
 	sub addDispatch { $main::DISPATCH{join ' ', @{$_[0]}} = $_[1] }
 	sub executeRequest { my ($client, $cmd, $cb) = @_; push @main::EXEC, $cmd; $cb->(bless({ r => { item_loop => [ {}, { icon => 'own' } ] } }, __PACKAGE__)) }
-	sub getParam { $_[0]{p}{$_[1]} } sub getResults { $_[0]{r} } sub addResult { $_[0]{r}{$_[1]} = $_[2] } sub setStatusDone { $_[0]{done}++ }
+	sub client { 'cl' } sub setStatusProcessing { } sub getParam { $_[0]{p}{$_[1]} } sub getResults { $_[0]{r} } sub addResult { $_[0]{r}{$_[1]} = $_[2] } sub setStatusDone { $_[0]{done}++ }
 	package StandIn; our $AUTOLOAD; sub is_info { 0 } sub AUTOLOAD { }
 	package Slim::Utils::Log; sub addLogCategory { bless {}, 'StandIn' }
 	sub import { no strict 'refs'; my $p = caller; *{"${p}::logger"} = sub { bless {}, 'StandIn' } }
@@ -37,10 +37,12 @@ BEGIN {
 	package Plugins::Qobuz::Plugin;
 	sub _pluginDataFor { 'qobuz.png' } sub getAPIHandler { bless {}, 'API' } sub _albumItem { +{ name => $_[1]{id} } }
 	sub handleFeed { push @main::QFEED, $_[2]{params}{menu}; $_[1]->({ items => [] }) }
-	package Plugins::Qobuz::API::Common; sub QOBUZ_DEFAULT_LIMIT { 200 } sub QOBUZ_EDITORIAL_EXPIRY { 1 } sub _precacheAlbum { [ @{$_[0]} ] }
+	sub QobuzArtist { my ($client, $cb, $p, $args) = @_; $cb->({ items => [ { name => 'PLUGIN_QOBUZ_RELEASES', url => 'search' }, { name => 'SONGS' }, { name => "artist $args->{artistId}" } ] }) }
+	package Plugins::Qobuz::API::Common; sub isClassique { $_[0]{classical} } sub QOBUZ_DEFAULT_LIMIT { 200 } sub QOBUZ_EDITORIAL_EXPIRY { 1 } sub _precacheAlbum { [ @{$_[0]} ] }
 	package API;
 	sub getGenres { $_[1]->({ genres => { items => [ { id => 10, name => 'Klassiek' }, { id => 7, name => 'Soul/Funk/R&B' }, { id => 80, name => 'Jazz' } ] } }) }
-	sub getAlbum { $_[1]->($main::API{noAlbum} ? undef : { label => { id => 77 } }) }
+	sub getAlbum { $_[1]->($main::API{noAlbum} ? undef : { label => { id => 77 }, %{$main::API{album} || {}} }) }
+	sub getArtist { $_[1]->($main::API{artist}) }
 	# a label of $API{total} releases, a single every $API{every}th place but its multiples
 	sub _get {
 		my ($s, $url, $cb, $p) = @_;
@@ -91,7 +93,7 @@ subtest 'settings' => sub {
 	my $S = 'Plugins::QobuzBrowser::Settings';
 	is_deeply command('settings')->{r}, { artistHidden => '', albumHidden => 'credits|qobuz', hiresOnCovers => 0, blurredSides => 0 }, 'as they start';
 	$S->handler(undef, { saveSettings => 1, pref_blurredSides => 1, pref_albumCredits => 1, map { ("pref_artist$_" => 1) } qw(Albums Eps Similar) });
-	is_deeply command('settings')->{r}, { artistHidden => 'latest|songs|singles', albumHidden => 'label|booklet|qobuz', hiresOnCovers => 0, blurredSides => 1 }, 'saved, a box not ticked too';
+	is_deeply command('settings')->{r}, { artistHidden => 'latest|songs|singles', albumHidden => 'composers|label|booklet|qobuz', hiresOnCovers => 0, blurredSides => 1 }, 'saved, a box not ticked too';
 	$S->handler(undef, {});
 	is command('settings')->{r}{artistHidden}, 'latest|songs|singles', 'opening the page changes nothing';
 };
@@ -126,6 +128,36 @@ subtest "a label's releases" => sub {
 	is $got->('singles', repeats => 1), '100 in 2', 'the same page again: stops, none twice';
 	is $got->('singles', fail => 1), '0 in 1', 'no answer';
 	is $got->('singles', noAlbum => 1), '0 in 0', 'no album';
+};
+
+subtest 'composers' => sub {
+	my $by = sub { my ($id, $name) = @_; +{ composer => { id => $id, name => $name } } };
+	my $of = sub { %API = @_; my $r = command('composers', album => 'xyz'); is $r->{done}, 1, 'answered'; [ map { "$_->{id} $_->{name}" } @{$r->{r}{composers}} ] };
+	my @tracks = ($by->(1, 'Clara Schumann'), $by->(2, 'Robert Schumann'), $by->(1, 'Clara Schumann'), {}, $by->(0, 'Nobody'), $by->(3, 'robert schumann'), $by->(4, 'Traditional'));
+	is_deeply $of->(album => { classical => 1, tracks => { items => \@tracks } }), [ '1 Clara Schumann', '2 Robert Schumann', '4 Traditional' ], 'each once, in order';
+	is_deeply $of->(album => { classical => 0, tracks => { items => \@tracks } }), [], 'not of another album';
+	is_deeply $of->(noAlbum => 1), [], 'no album';
+};
+
+subtest "a composer's page" => sub {
+	my $page = sub {
+		%API = (artist => shift);
+		my ($top, $feed);
+		Plugins::QobuzBrowser::Plugin::handleFeed('cl', sub { $top = shift }, { params => { item_id => '0-composer-42.0' } });
+		my $item = $top->{items}[0];
+		$item->{url}->('cl', sub { $feed = shift }, {}, @{$item->{passthrough}});
+		return $feed->{items};
+	};
+	my $albums = { albums => { items => [ { id => 's', tracks_count => 1 }, { id => 'a', tracks_count => 9 }, { id => 'b', tracks_count => 9 }, { id => 'ai', tracks_count => 9, ai_generated => 1 }, { id => 'q' } ] } };
+	local @PREF{qw(groupReleases hideAI)} = (1, 1);
+	my $rows = $page->($albums);
+	is $rows->[2]{name}, 'artist 42', "the rest is the Qobuz plugin's";
+	is_deeply [ map { $_->{name} } @{$rows->[0]{items}} ], [ 'ALBUMS (3)', 'a', 'b', 'q', 'RELEASE_TYPE_SINGLES (1)', 's' ], 'all releases, by type';
+	ok !exists $rows->[0]{url}, 'in place of its search';
+	$PREF{groupReleases} = 0;
+	is_deeply [ map { $_->{name} } @{$page->($albums)->[0]{items}} ], [qw(a b q s)], 'not grouped';
+	is $page->({ albums => { items => [] } })->[0]{url}, 'search', "none: the Qobuz plugin's";
+	is $page->(undef)->[0]{url}, 'search', 'no answer';
 };
 
 subtest 'addresses' => sub {

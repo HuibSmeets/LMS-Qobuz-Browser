@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.16 — 2026-12-30
+
+### Improvements
+- A classical album shows its composers as buttons, between its artists and the other buttons. Each opens the composer's page, with all the releases Qobuz has under their name. They can be switched off in the settings.
+
 ## 0.1.24.15 — 2026-12-30
 
 ### Improvements

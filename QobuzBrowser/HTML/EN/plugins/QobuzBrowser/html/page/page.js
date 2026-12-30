@@ -1563,9 +1563,11 @@
       rel.from = sec ? T[sec.tok] : '';
     });
     return Promise.all([row.then(function () { return album(rel.it.addr); }), readSettings()]).then(function (x) {
+      return composersOf(rel.it, x[0]).then(function (c) { return [x[0], c]; });
+    }).then(function (x) {
       var it = rel.it, a = x[0];
       var was = S.REL && S.REL.it === it ? S.REL : {};   // the step's, drawn again
-      REL = S.REL = { it: it, a: a, info: was.info || null, arts: !!was.arts };
+      REL = S.REL = { it: it, a: a, composers: x[1], info: was.info || null, whole: was.whole || {} };   // (whole: the people shown in full, their +3)
       if (a.info.goodies) { rowsOf(a.info.goodies); }   // read now, for openGoodies
       return (S.info && hasInfo(a) ? loadInfo(REL) : Promise.resolve()).then(relHtml);
     });
@@ -1579,24 +1581,41 @@
   }
   // A link of the album's facts: a pill with its icon (cls: what a tap on it opens, in click); tip: what it is, where its
   // words don't say.
+  // (icon: one of Material's font, or "svg:" one of its pictures)
   function linkPill(cls, icon, text, tip, attr) {
-    return '<button class="lpill ' + cls + '" type="button"' + (attr || '') + (tip ? ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '"' : '') + '>' + mi(icon) + '<span>' + esc(text) + '</span></button>';
+    return '<button class="lpill ' + cls + '" type="button"' + (attr || '') + (tip ? ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '"' : '') + '>' + (icon.indexOf('svg:') === 0 ? '<span class="svgi" data-svg="' + icon.slice(4) + '"></span>' : mi(icon)) + '<span>' + esc(text) + '</span></button>';
   }
-  // The album's artists: a pill each, plain words for one with no page of its own. More than five: the first four and a
-  // pill with how many more, which shows them all (REL.arts).
-  function artistPills() {
-    var it = REL.it, all = REL.a.artists.length ? REL.a.artists : [{ name: it.artist || it.sub }];
-    var n = REL.arts || all.length <= 5 ? all.length : 4, rest = all.slice(n);
+  // People as pills (what: artist, composer), plain words for one with no page of its own. More than five: the first four
+  // and a pill with how many more, which shows them all (whole).
+  function peoplePills(all, what, icon, whole) {
+    var n = whole || all.length <= 5 ? all.length : 4, rest = all.slice(n);
     return all.slice(0, n).map(function (x, i) {
-      return x.addr ? linkPill('rwho', 'person', x.name, '', ' data-artist="' + i + '"') : '<span class="lplain">' + esc(x.name) + '</span>';
-    }).join('') + (rest.length ? '<button class="lpill rwho rallart" type="button" aria-label="' + esc('+' + rest.length + ': ' + rest.map(function (x) { return x.name; }).join(', ')) + '"><span>+' + rest.length + '</span></button>' : '');
+      return x.addr ? linkPill('rwho', icon, x.name, '', ' data-' + what + '="' + i + '"') : '<span class="lplain">' + esc(x.name) + '</span>';
+    }).join('') + (rest.length ? '<button class="lpill rwho rmore" type="button" data-all="' + what + '" aria-label="' + esc('+' + rest.length + ': ' + rest.map(function (x) { return x.name; }).join(', ')) + '"><span>+' + rest.length + '</span></button>' : '');
   }
-  function showArtists() {
-    var box = R.querySelector('.rarts');
-    REL.arts = true;
-    box.innerHTML = artistPills();
+  function artistPills() {
+    var it = REL.it;
+    return peoplePills(REL.a.artists.length ? REL.a.artists : [{ name: it.artist || it.sub }], 'artist', 'person', REL.whole.artist);
+  }
+  function composerPills() { return peoplePills(REL.composers, 'composer', 'svg:composer', REL.whole.composer); }
+  function showAll(what) {
+    var box = R.querySelector(what === 'artist' ? '.rarts' : '.rcomps');
+    REL.whole[what] = true;
+    box.innerHTML = what === 'artist' ? artistPills() : composerPills();
+    paintSvgs(box);
     sizeRel();
     if (box.children[4]) { box.children[4].focus({ preventScroll: true }); }
+  }
+  // The album's composers (Plugin.pm: composers), each with the address of their page there; none who is one of its artists.
+  // Not told: none.
+  function composersOf(it, a) {
+    var id = qobuzId(it);
+    if (!id || !shows('composers')) { return Promise.resolve([]); }
+    return kept('composers ' + id, function () { return rpc(['qobuzbrowser', 'composers', 'album:' + id]); }).then(function (r) {
+      var there = a.artists.map(function (x) { return wordsOf(x.name).join(' '); });
+      return (Array.isArray(r.composers) ? r.composers : []).filter(function (c) { return there.indexOf(wordsOf(c.name).join(' ')) < 0; })
+        .map(function (c) { return { name: String(c.name), addr: { tag: 'qobuzbrowser', id: '0-composer-' + c.id } }; });
+    }, function () { return []; });
   }
   // The buttons under the album's artists, those there are something for and the settings show
   function albumLinks(it, a) {
@@ -1628,6 +1647,7 @@
           titleHtml(it) +
           lines.map(function (l) { return '<div class="rsub">' + l + '</div>'; }).join('') +
           '<div class="lpills rarts">' + artistPills() + '</div>' +
+          (REL.composers.length ? '<div class="lpills rcomps">' + composerPills() + '</div>' : '') +
           (links.length ? '<div class="lpills">' + links.join('') + '</div>' : '') +
         '</div>' +
       '</div>' +
@@ -1774,7 +1794,7 @@
       if (w < need) { cover(art ? need : Math.ceil((need + BAR_GAP) / ROW) * ROW - BAR_GAP); }
       // The side is wider where the window has room: up to 420px or 40% of its width, its pills with their words where that
       // holds them. The picture is as wide as the side, and gives up in height what the facts would run past the frame's foot
-      // (page.css .rcov.photo: whole, over a blurred copy), down to 70% of its width (55% over an artist's latest release);
+      // (page.css .rcov.photo: whole, over a blurred copy), down to 65% of its width (55% over an artist's latest release);
       // longer facts scroll in the side, and a latest release that still doesn't fit heads the lists.
       var info = side.querySelector('.rinfo'), lat = art && rel.querySelector('.rlatest');
       if (lat && lat.parentNode !== info) { info.appendChild(lat); }
@@ -1782,9 +1802,9 @@
       cover(Math.max(w, rows < words && words <= most ? Math.ceil(words) : rows));
       bar.classList.toggle('ic', words > w);
       var past = function () { return Math.ceil(info.getBoundingClientRect().bottom + side.scrollTop - rel.getBoundingClientRect().top - (H - 16)); };
-      var at = W + 'x' + H, high = Math.max(Math.min(need, w), Math.round(w * (lat ? 0.55 : 0.7)), Math.min(w, w - past()));
-      // an album with all its artists shown (their +3) keeps the size it had
-      if (!art && REL) { if (REL.arts && REL.fit && REL.fit.at === at) { high = REL.fit.high; } else { REL.fit = { at: at, high: high }; } }
+      var at = W + 'x' + H, high = Math.max(Math.min(need, w), Math.round(w * (lat ? 0.55 : 0.65)), Math.min(w, w - past()));
+      // an album with all its artists or composers shown (their +3) keeps the size it had
+      if (!art && REL) { if ((REL.whole.artist || REL.whole.composer) && REL.fit && REL.fit.at === at) { high = REL.fit.high; } else { REL.fit = { at: at, high: high }; } }
       R.style.setProperty('--rch', high + 'px');
       if (lat && past() > 0) {
         rel.querySelector('.rmain').insertBefore(lat, rel.querySelector('.rlist'));
@@ -2236,7 +2256,14 @@
     if (t.closest('.rbook')) { if (!tapWaits()) { openGoodies(t.closest('.rbook')); } return; }
     var ap = t.closest('[data-ap]');
     if (ap) { if (!menuOpen()) { artPlay(ap.getAttribute('data-ap'), e); } return; }
-    if (t.closest('.rallart')) { if (!menuOpen()) { showArtists(); } return; }
+    var all = t.closest('.rmore');
+    if (all) { if (!menuOpen()) { showAll(all.getAttribute('data-all')); } return; }
+    var cp = t.closest('.rwho[data-composer]');
+    if (cp) {
+      var by = REL.composers[Number(cp.getAttribute('data-composer'))];
+      openList(Promise.resolve(by.addr), { page: 'artist', art: { it: { kind: 'round', title: by.name, addr: by.addr } }, sort: keptSort(ART_RELS) }, e);
+      return;
+    }
     var rl = t.closest('.rwho[data-artist]');
     if (rl) {
       var who = REL.a.artists[Number(rl.getAttribute('data-artist'))];

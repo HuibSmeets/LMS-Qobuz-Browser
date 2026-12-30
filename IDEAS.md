@@ -12,7 +12,7 @@ Possible improvements to this fork of Qobuz Browser, for later. Listed on 2026-1
 ## Functionality
 
 - [ ] **5. Choose the rows on Discover.** Settings to hide rows, as for the artist page.
-- [ ] **6. Clickable composers.** A heading such as "Serge Rachmaninoff: The Bells" opens the composer. First find out how well Qobuz supports it.
+- [x] **6. Clickable composers.** Done as buttons under an album's artists, from Qobuz's own track data.
 - [ ] **7. Warning before replacing a large queue.** With songs hidden, Play on an artist's page replaces the queue with every release shown.
 
 ## Technical

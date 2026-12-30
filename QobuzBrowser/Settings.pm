@@ -23,6 +23,7 @@ use constant ARTIST_SECTIONS => (
 
 # The buttons under an album's artists, the same way (on: as they start)
 use constant ALBUM_LINKS => (
+	{ key => 'composers', pref => 'albumComposers', name => 'PLUGIN_QOBUZBROWSER_COMPOSERS', on => 1 },
 	{ key => 'label',   pref => 'albumLabel',   name => 'PLUGIN_QOBUZ_LABEL',             on => 1 },
 	{ key => 'credits', pref => 'albumCredits', name => 'PLUGIN_QOBUZ_PERFORMERS',        on => 0 },
 	{ key => 'booklet', pref => 'albumBooklet', name => 'PLUGIN_QOBUZ_BOOKLET',           on => 1 },

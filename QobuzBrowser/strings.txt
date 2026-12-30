@@ -51,9 +51,13 @@ PLUGIN_QOBUZBROWSER_ALBUM_LINKS
 	NL	Tonen onder een album
 
 PLUGIN_QOBUZBROWSER_ALBUM_LINKS_DESC
-	EN	The buttons under the artists on an album page, for as far as the album has them. Booklet also stands for Qobuz Goodies. Open Qobuz Browser again to see a change.
-	NL	De knoppen onder de artiesten op een albumpagina, voor zover het album ze heeft. Boekje staat ook voor Qobuz Extras. Open Qobuz Browser opnieuw om een wijziging te zien.
+	EN	The buttons under the artists on an album page, for as far as the album has them. Composers are shown for classical albums. Booklet also stands for Qobuz Goodies. Open Qobuz Browser again to see a change.
+	NL	De knoppen onder de artiesten op een albumpagina, voor zover het album ze heeft. Componisten staan er bij klassieke albums. Boekje staat ook voor Qobuz Extras. Open Qobuz Browser opnieuw om een wijziging te zien.
 
 PLUGIN_QOBUZBROWSER_OPEN_QOBUZ
 	EN	Qobuz (opens the album at Qobuz)
 	NL	Qobuz (opent het album bij Qobuz)
+
+PLUGIN_QOBUZBROWSER_COMPOSERS
+	EN	Composers
+	NL	Componisten

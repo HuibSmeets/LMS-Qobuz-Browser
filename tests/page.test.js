@@ -120,3 +120,31 @@ test('the settings read', async () => {
   await no.readSettings();
   assert.deepEqual(['songs', 'credits', 'qobuz', 'label'].map(no.shows), [true, false, false, true], 'no answer: as they start');
 });
+
+test("an album's composers", async () => {
+  const HIDDEN = [], asked = [], env = { HIDDEN, S: {}, rpc: (c) => { asked.push(c.join(' ')); return Promise.resolve(env.answer); } };
+  env.answer = { composers: [{ id: 1, name: 'Clara Schumann' }, { id: 2, name: 'Dmitri Kabalevsky' }, { id: '3', name: 'Tōru Takemitsu' }] };
+  const { composersOf } = load(['once', 'kept', 'shows', 'wordsOf', 'qobuzId', 'composersOf'], { ...env, rpc: (c) => env.rpc(c) });
+  const it = { image: 'https://static.qobuz.com/images/covers/dv/hk/xetru34w7hkdv_600.jpg' }, a = { artists: [{ name: 'Toru Takemitsu' }] };
+  const got = await composersOf(it, a);
+  assert.deepEqual(got.map((c) => c.name), ['Clara Schumann', 'Dmitri Kabalevsky'], 'without one who is an artist of it');
+  assert.deepEqual(got[0].addr, { tag: 'qobuzbrowser', id: '0-composer-1' });
+  assert.deepEqual(asked, ['qobuzbrowser composers album:xetru34w7hkdv']);
+  assert.deepEqual(await composersOf({}, a), [], 'no id');
+  HIDDEN.push('composers');
+  assert.deepEqual(await composersOf(it, a), [], 'switched off');
+  assert.equal(asked.length, 1);
+  const { composersOf: failing } = load(['once', 'kept', 'shows', 'wordsOf', 'qobuzId', 'composersOf'], { HIDDEN: [], S: {}, rpc: () => Promise.reject(new Error('no')) });
+  assert.deepEqual(await failing(it, a), [], 'no answer');
+});
+
+test('people as pills', () => {
+  const { peoplePills } = load(['peoplePills'], { esc: String, linkPill: (cls, icon, text, tip, attr) => '[' + text + attr + ']' });
+  const some = (n) => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, addr: {} }));
+  assert.equal(peoplePills(some(5), 'composer', 'x').match(/\[/g).length, 5, 'five: all');
+  const seven = peoplePills(some(7), 'composer', 'x');
+  assert.equal(seven.match(/\[/g).length, 4);
+  assert(seven.includes('+3</span>') && seven.includes('data-all="composer"') && seven.includes('P4, P5, P6'));
+  assert.equal(peoplePills(some(7), 'composer', 'x', true).match(/\[/g).length, 7);
+  assert(peoplePills([{ name: 'No page' }], 'artist', 'x').includes('lplain'));
+});
