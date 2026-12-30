@@ -1494,7 +1494,7 @@
       return (rel ? releaseGroups(rel) : Promise.resolve([])).then(function (groups) {
         if (my !== S) { return ''; }   // another step is on view: this answer is dropped (Material's isCurrentReq)
         var was = S.ART && S.ART.it === it ? S.ART : {};   // the step's, drawn again (Back, a resize)
-        ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, songsAll: was.songsAll, simAll: was.simAll, bio: was.bio !== undefined ? was.bio : null, latest: latestOf(groups), by: x[2] > LAB_STEP ? { id: by[1], total: x[2] } : null };
+        ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, songsAll: was.songsAll, simAll: was.simAll, bio: was.bio !== undefined ? was.bio : null, latest: latestOf(groups), photo: was.photo || undefined, by: x[2] > LAB_STEP ? { id: by[1], total: x[2] } : null };
         if (sortsNow().indexOf(S.sort) < 0) { S.sort = 'qobuz'; }
         return (S.info && m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? loadBio(ART) : Promise.resolve()).then(artistHtml);
       });
@@ -1528,13 +1528,42 @@
   function closeHtml() {
     return '<div class="rclose"><button class="pill" type="button" data-rclose="1">' + mi('close') + '<span>' + esc(tr('Close')) + '</span></button></div>';
   }
+  // An artist or composer Qobuz has no photo of: one from the Music and Artist Information plugin, where LMS has it (it looks
+  // in the music folder, on Discogs and Last.fm), put in its place once it is loaded; the page doesn't wait for it. Asked for
+  // as a list: its command for one photo never answers a second time (1.30).
+  function findPhoto(A) {
+    A.photo = null;
+    rpc(['musicartistinfo', 'artistphotos', 'artist:' + A.it.title]).then(function (r) {
+      var p = bestPhoto(r.item_loop), im = new Image();
+      if (!p) { return; }
+      im.addEventListener('load', function () {
+        A.photo = p;
+        var c = ART === A && R && R.querySelector('.qmain .rel.art .rcov'), ph = c && c.querySelector('.ph');
+        if (!ph) { return; }
+        ph.outerHTML = photoHtml(p.url, p.by);
+        placeInfo();
+      });
+      im.src = p.url;
+    }, function () { });
+  }
+  // The first of its photos, or the first that is not tiny; through LMS, which keeps it.
+  function bestPhoto(photos) {
+    var all = (photos || []).filter(function (x) { return x.url; });
+    var p = all.filter(function (x) { return Math.min(x.width || 0, x.height || 0) >= 300; })[0] || all[0];
+    return p ? { url: /^https?:/.test(p.url) ? '/imageproxy/' + encodeURIComponent(p.url) + '/image_600x600_f' : '/' + p.url.replace(/^\//, ''), by: p.credits || '' } : null;
+  }
+  function photoHtml(img, by) {
+    return '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true">' + (by ? pic(img, 'person').replace('<img ', '<img title="' + esc(by) + '" ') : pic(img, 'person'));
+  }
   function artistHtml() {
-    var A = ART, m = A.m, it = A.it, img = m.image || it.big || it.image;
+    var A = ART, m = A.m, it = A.it, img = m.image || it.big || it.image, by = '';
+    if (!img && A.photo) { img = A.photo.url; by = A.photo.by; }
+    if (!img && A.photo === undefined) { findPhoto(A); }
     var facts = A.groups.filter(function (g) { return g.head; }).map(function (g) { return A.by ? g.head.replace(/\)$/, '+)') : g.head; }).join(' · ');
     return '<div class="rel art">' +
       '<div class="rside">' +
         // Qobuz's whole photo, fitted in the cover's square over a blurred copy of itself
-        '<div class="rcov photo">' + (img ? '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true">' : '') + pic(img, 'person') + (m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? infoBtn(T.PLUGIN_QOBUZ_BIOGRAPHY) : '') + '</div>' +
+        '<div class="rcov photo">' + (img ? photoHtml(img, by) : pic('', 'person')) + (m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? infoBtn(T.PLUGIN_QOBUZ_BIOGRAPHY) : '') + '</div>' +
         // (no play pills: all of an artist's songs or releases at once is more than anyone plays)
         '<div class="rbar"></div>' +
         '<div class="rinfo">' +

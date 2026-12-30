@@ -177,3 +177,15 @@ test("a composer's lists go on", () => {
   assert.equal(few.addr.id, 'row', "200 or fewer, and an artist: the plugin's row");
   assert(!few.batch);
 });
+
+test('a photo from the Music and Artist Information plugin', () => {
+  const { bestPhoto } = load(['bestPhoto']);
+  const p = (url, width, height, credits) => ({ url, width, height, credits });
+  assert.equal(bestPhoto(undefined), null);
+  assert.equal(bestPhoto([]), null);
+  assert.deepEqual(bestPhoto([p('https://i.discogs.com/a b.jpg', 425, 436, 'Discogs'), p('https://x/2', 900, 900)]),
+    { url: '/imageproxy/https%3A%2F%2Fi.discogs.com%2Fa%20b.jpg/image_600x600_f', by: 'Discogs' }, 'the first');
+  assert.match(bestPhoto([p('https://x/tiny', 150, 200), p('https://x/fine', 400, 300)]).url, /fine/, 'not a tiny one');
+  assert.match(bestPhoto([p('https://x/tiny', 150, 200), p('https://x/less')]).url, /tiny/, 'only tiny ones: the first');
+  assert.deepEqual(bestPhoto([p('imageproxy/mai/artist/Bach/image.png')]), { url: '/imageproxy/mai/artist/Bach/image.png', by: '' }, 'one of LMS itself');
+});

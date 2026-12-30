@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.22 — 2026-12-30
+
+### Improvements
+- An artist or composer Qobuz has no photo of gets one from the Music and Artist Information plugin, where LMS has that plugin and it finds one.
+
 ## 0.1.24.21 — 2026-12-30
 
 ### Fixes
