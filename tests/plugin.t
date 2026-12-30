@@ -49,6 +49,7 @@ BEGIN {
 		push @main::ASK, { url => $url, %$p };
 		return $cb->({ albums => { items => [ { id => 'g' } ] } }) if $url eq 'album/getFeatured';
 		return $cb->() if $main::API{fail};
+		return $cb->({ albums => { total => 900, offset => $main::API{stuck} ? 0 : $p->{offset} || 0, items => [ map { +{ id => $_, tracks_count => $_ % 3 ? 9 : 1, ai_generated => $_ == 1 } } ($p->{offset} || 0) .. ($p->{offset} || 0) + 5 ] } }) if $url eq 'artist/get';
 		my $from = $main::API{repeats} ? 0 : $p->{offset} || 0;
 		my $to = $from + 199 < $main::API{total} - 1 ? $from + 199 : $main::API{total} - 1;
 		$cb->({ albums => { total => $main::API{total}, items => [ map { +{ id => $_, tracks_count => $_ % $main::API{every} ? 1 : 12, duration => 100 } } $from .. $to ] } });
@@ -162,6 +163,29 @@ subtest "a composer's page" => sub {
 	is_deeply [ map { $_->{name} } @{$page->($albums)->[0]{items}} ], [qw(a b q s)], 'not grouped';
 	is $page->({ albums => { items => [] } })->[0]{url}, 'search', "none: the Qobuz plugin's";
 	is $page->(undef)->[0]{url}, 'search', 'no answer';
+};
+
+subtest "a composer's releases, on" => sub {
+	my $list = sub {
+		my ($address, %api) = @_;
+		%API = %api;
+		@ASK = ();
+		my ($top, $feed);
+		Plugins::QobuzBrowser::Plugin::handleFeed('cl', sub { $top = shift }, { params => { item_id => "0-releases-42-$address.3" } });
+		my $item = $top->{items}[0];
+		$item->{url}->('cl', sub { $feed = shift }, {}, @{$item->{passthrough}});
+		return join ',', map { $_->{name} } @{$feed->{items}};
+	};
+	local $PREF{hideAI} = 1;
+	is $list->('eps-singles-0'), '2,4,5', 'albums only, none the Qobuz plugin hides';
+	is_deeply [ @{$ASK[0]}{qw(url artist_id limit)} ], [ 'artist/get', 42, 200 ], "the Qobuz plugin's own read";
+	ok !exists $ASK[0]{offset}, 'from the start';
+	is $list->('albums-eps-600'), '600,603', 'singles, from their place';
+	is $ASK[0]{offset}, 600, 'asked for from there';
+	is $list->('none-200', stuck => 1), '', 'Qobuz giving the first ones again: none';
+	is $list->('none-0', fail => 1), '', 'no answer';
+	%API = ();
+	is command('composertotal', id => 42)->{r}{total}, 900, 'how many there are';
 };
 
 subtest 'addresses' => sub {

@@ -165,3 +165,17 @@ test('people as pills', () => {
   assert.equal(peoplePills(some(7), 'composer', 'x', true).match(/\[/g).length, 7);
   assert(peoplePills([{ name: 'No page' }], 'artist', 'x').includes('lplain'));
 });
+
+test("a composer's lists go on", () => {
+  const T = { ALBUMS: 'Albums', RELEASE_TYPE_EPS: 'EPs', RELEASE_TYPE_SINGLES: 'Singles' }, HIDDEN = ['singles'];
+  const { artLists, artOpts } = load(['shows', 'labAddr', 'artLists', 'artOpts'], { T, HIDDEN, LAB_STEP: 200 });
+  const g = (title, head) => ({ title, head, count: 3, items: [], addr: { id: 'row' } });
+  const A = { m: { rows: {} }, groups: [g('Albums', 'Albums (3)'), g('EPs', 'EPs (3)')], by: { id: '42', total: 900 } };
+  const lists = artLists(A).map((l) => artOpts(l).list);
+  assert.deepEqual(lists.map((l) => l.addr.id), ['0-releases-42-eps-singles-0', '0-releases-42-albums-singles-0']);
+  assert.deepEqual([lists[0].total, lists[0].pages, artLists(A)[0].d.more], [900, 1, true]);
+  assert.equal(artOpts(artLists({ ...A, groups: [g('Releases', '')] })[0]).list.addr.id, '0-releases-42-singles-0', 'not grouped: the types shown');
+  const few = artOpts(artLists({ ...A, by: null })[0]).list;
+  assert.equal(few.addr.id, 'row', "200 or fewer, and an artist: the plugin's row");
+  assert(!few.batch);
+});

@@ -1042,8 +1042,8 @@
     var tracks = data.items[0].kind === 'track', shown = data.items.slice(0, shelfSize(data.items[0].kind));
     var body = tracks ? '<div class="tracks">' + shown.map(function (x) { return rowHtml(x); }).join('') + '</div>'
       : '<div class="scroller">' + shown.map(tileHtml).join('') + '</div>';
-    var more = opts.list ? { key: String(MORE.push(opts.list) - 1), hidden: !(data.count > shown.length) } : null;
-    return open + head(title, data.count, more, opts.chooser, opts.icon) + body + '</section>';
+    var more = opts.list ? { key: String(MORE.push(opts.list) - 1), hidden: !(data.more || data.count > shown.length) } : null;
+    return open + head(title, data.count + (data.more ? '+' : ''), more, opts.chooser, opts.icon) + body + '</section>';
   }
   // A row read only when it comes into view, as Material reads a list only when it is opened: its heading and Material's
   // dots until then. LAZY: what each placeholder reads (cleared with each drawing); settle() watches the new ones.
@@ -1179,8 +1179,8 @@
     if (l.batch) { return labRead(l); }
     return listTarget(l).then(function (a) { return a ? readList(a, LMS_BATCH_SIZE, listKind(l)) : { count: 0, items: [] }; });
   }
-  // ---- A label's releases (l: its list; from an album, it, of it): read 200 of Qobuz's at a time (Plugin.pm: labelReleases),
-  // without the types the settings leave out, more as the end of the list comes near. l.batch: the address of a batch but
+  // ---- A label's releases (l: its list; from an album, it, of it), and a composer's (artLists): read 200 of Qobuz's at a time (Plugin.pm: labelReleases,
+  // composerReleases), without the types the settings leave out, more as the end of the list comes near. l.batch: the address of a batch but
   // for its place; l.album; l.total: how many Qobuz has, of all types; l.pages: the batches read (kept with the step, so Back
   // to it has them). An album whose id is not known: the plugin's own label row, its first 200.
   var LAB_STEP = 200, LAB_ALL = 5;   // LAB_ALL: a sort or a search within reads this many batches by itself
@@ -1221,6 +1221,9 @@
       if (my !== S || cur !== CUR || !R) { return; }   // another step is on view: read again when this one is
       l.pages++;
       cur.busy = false;
+      // the same ones once more: Qobuz has no others
+      var id = function (x) { return [x.title, x.sub, x.image].join('\n'); }, have = new Set(cur.d.items.map(id));
+      if (d.items.length && d.items.every(function (x) { return have.has(id(x)); })) { l.total = 0; d = { count: 0, items: [] }; }
       cur.d = { count: cur.d.count + d.items.length, items: cur.d.items.concat(d.items) };
       var box = !labWhole() && R.querySelector('.qmain .xbody ' + (gridOn() ? '.agrid' : '.tracks'));
       if (box) {
@@ -1481,14 +1484,17 @@
   var ART = null;
   function artistPage() {
     var it = S.art.it, my = S;
-    return Promise.all([artistMenu(it.addr), readSettings()]).then(function (x) {
+    // a composer (composersOf): their releases go on past the first 200 (artLists), so how many there are
+    var by = /^0-composer-(\d+)$/.exec(it.addr.tag === 'qobuzbrowser' ? it.addr.id : '');
+    var total = !by ? Promise.resolve(0) : kept('total ' + by[1], function () { return rpc(['qobuzbrowser', 'composertotal', 'id:' + by[1]]); }).then(function (r) { return Number(r.total) || 0; }, function () { return 0; });
+    return Promise.all([artistMenu(it.addr), readSettings(), total]).then(function (x) {
       var m = x[0];
       var rel = m.rows[T.PLUGIN_QOBUZ_RELEASES];
       // Songs and Similar Artists: read when their rows come into view (artRow)
       return (rel ? releaseGroups(rel) : Promise.resolve([])).then(function (groups) {
         if (my !== S) { return ''; }   // another step is on view: this answer is dropped (Material's isCurrentReq)
         var was = S.ART && S.ART.it === it ? S.ART : {};   // the step's, drawn again (Back, a resize)
-        ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, songsAll: was.songsAll, simAll: was.simAll, bio: was.bio !== undefined ? was.bio : null, latest: latestOf(groups) };
+        ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, songsAll: was.songsAll, simAll: was.simAll, bio: was.bio !== undefined ? was.bio : null, latest: latestOf(groups), by: x[2] > LAB_STEP ? { id: by[1], total: x[2] } : null };
         if (sortsNow().indexOf(S.sort) < 0) { S.sort = 'qobuz'; }
         return (S.info && m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? loadBio(ART) : Promise.resolve()).then(artistHtml);
       });
@@ -1524,7 +1530,7 @@
   }
   function artistHtml() {
     var A = ART, m = A.m, it = A.it, img = m.image || it.big || it.image, plays = artPlays(A);
-    var facts = A.groups.filter(function (g) { return g.head; }).map(function (g) { return g.head; }).join(' · ');
+    var facts = A.groups.filter(function (g) { return g.head; }).map(function (g) { return A.by ? g.head.replace(/\)$/, '+)') : g.head; }).join(' · ');
     return '<div class="rel art">' +
       '<div class="rside">' +
         // Qobuz's whole photo, fitted in the cover's square over a blurred copy of itself
@@ -1544,13 +1550,18 @@
   }
   // The artist's lists, in order: Songs, each release group (its rows are in: d), Similar Artists; without those the settings
   // leave out (releases the plugin doesn't group are always there). Each is a row whose More opens it on its own page
-  // (artOpts; a group with no address: no More).
+  // (artOpts; a group with no address: no More). A composer with more releases than were read (A.by): there the group is read
+  // on in batches (labRead), without the other types.
   function artLists(A) {
     var TYPES = {};
     TYPES[T.ALBUMS] = 'albums'; TYPES[T.RELEASE_TYPE_EPS] = 'eps'; TYPES[T.RELEASE_TYPE_SINGLES] = 'singles';
     var L = [], add = function (key, title, kind, icon) { if (A.m.rows[title] && shows(key)) { L.push({ key: key, title: title, addr: A.m.rows[title], kind: kind, icon: icon }); } };
     add('songs', T.SONGS, 'track', 'music_note');
-    A.groups.filter(function (g) { return !g.head || shows(TYPES[g.title]); }).forEach(function (g) { L.push({ title: g.title, addr: g.addr, kind: 'album', icon: 'album', d: { count: g.count, items: g.items } }); });
+    A.groups.filter(function (g) { return !g.head || shows(TYPES[g.title]); }).forEach(function (g) {
+      var out = ['albums', 'eps', 'singles'].filter(function (k) { return g.head ? k !== TYPES[g.title] : !shows(k); });
+      L.push({ title: g.title, addr: g.addr, kind: 'album', icon: 'album', d: { count: g.count, items: g.items, more: !!A.by },
+        batch: A.by ? '0-releases-' + A.by.id + '-' + (out.join('-') || 'none') + '-' : '', total: A.by && A.by.total });
+    });
     add('sim', T.PLUGIN_QOBUZ_SIMILAR_ARTISTS, 'round', 'person');
     return L;
   }
@@ -1576,7 +1587,11 @@
     browseDoList(view, mats, { play: PLAY_ACTION, insert: INSERT_ACTION, add: ADD_ACTION }[name]);
     if (name !== 'play') { bus.$emit('showMessage', tr('Adding tracks...')); }
   }
-  function artOpts(l) { return { icon: l.icon, list: l.addr ? { type: 'art', addr: l.addr, kind: l.kind, title: l.title, icon: l.icon } : null }; }
+  function artOpts(l) {
+    var list = l.addr ? { type: 'art', addr: l.addr, kind: l.kind, title: l.title, icon: l.icon } : null;
+    if (l.batch) { list = { type: 'art', kind: l.kind, title: l.title, icon: l.icon, batch: l.batch, total: l.total, pages: 1 }; list.addr = labAddr(list, 0); }
+    return { icon: l.icon, list: list };
+  }
   function artMain() {
     var A = ART;
     if (S.info && A.bio !== null) { return bioHtml() + artLists(A).filter(function (l) { return l.key === 'sim'; }).map(artRow).join(''); }
@@ -1615,7 +1630,7 @@
   // (key), whole when sorted by name.
   function artRow(l) {
     var A = ART, whole = S.sort === 'alpha', key = l.key + (whole ? 'All' : ''), d = l.d || A[key];
-    var row = function (d) { return shelfHtml(l.title, { count: d.count, items: artSorted(l, d.items) }, artOpts(l)); };
+    var row = function (d) { return shelfHtml(l.title, { count: d.count, items: artSorted(l, d.items), more: d.more }, artOpts(l)); };
     if (d) { return row(d); }
     return lazyHtml(l.title, l.icon, function () {
       return readList(l.addr, whole ? LMS_BATCH_SIZE : shelfSize(l.kind), l.kind).then(function (d) { A[key] = d; return row(d); });
@@ -2304,6 +2319,7 @@
     var more = t.closest('.more[data-more]');
     if (more) {
       var l = MORE[Number(more.getAttribute('data-more'))];
+      if (l.batch) { l = Object.assign({}, l); }   // (its own count of batches: MORE's may have been opened before)
       openList(listTarget(l), { page: 'list', list: l, sort: keptSort(l) || (S.page === 'artist' && S.sort === 'alpha' ? S.sort : ''), q: S.page === 'artist' ? S.q : '' }, e);
       return;
     }

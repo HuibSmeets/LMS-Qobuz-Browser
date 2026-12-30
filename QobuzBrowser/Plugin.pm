@@ -38,6 +38,7 @@ sub initPlugin {
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'homegenres'], [0, 0, 1, \&homeGenres]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'settings'], [0, 1, 1, \&settings]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'labeltotal'], [1, 1, 1, \&labelTotal]);
+	Slim::Control::Request::addDispatch(['qobuzbrowser', 'composertotal'], [1, 1, 1, \&composerTotal]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'composers'], [1, 1, 1, \&composers]);
 
 
@@ -137,7 +138,7 @@ sub composer {
 	Plugins::Qobuz::Plugin::getAPIHandler($client)->getArtist(sub {
 		my $artist = shift;
 		my $qobuz = preferences('plugin.qobuz');
-		my @albums = grep { !($qobuz->get('hideAI') && $_->{ai_generated}) } @{ref $artist && ref $artist->{albums} && $artist->{albums}->{items} || []};
+		my @albums = grep { wanted($_) } @{ref $artist && ref $artist->{albums} && $artist->{albums}->{items} || []};
 
 		my %of;
 		push @{$of{releaseType($_) || 'albums'}}, Plugins::Qobuz::Plugin::_albumItem($client, $_) foreach @albums;
@@ -160,6 +161,50 @@ sub composer {
 			$cb->($feed);
 		}, $args, { artistId => $id });
 	}, $id);
+}
+
+# Not one the Qobuz plugin is set to hide on an artist's page (its hideAI)
+sub wanted { return !($_[0]->{ai_generated} && preferences('plugin.qobuz')->get('hideAI')) }
+
+# 200 of a composer's releases from a place ($offset) in Qobuz's list of them, without those of the types not wanted: as
+# labelReleases, with an address of its own too.
+sub composerReleases {
+	my ($client, $cb, $args, $id, $types, $offset) = @_;
+
+	my %hidden = map { $_ => 1 } split(/-/, $types);
+
+	composerRead($client, $id, $offset, sub {
+		my $albums = Plugins::Qobuz::API::Common::_precacheAlbum([ grep { wanted($_) && !$hidden{releaseType($_) || 'albums'} } @{shift->{items} || []} ]) || [];
+		$cb->({ items => [ map { Plugins::Qobuz::Plugin::_albumItem($client, $_) } @$albums ] });
+	});
+}
+
+# How many releases a composer has (id), for the page: of all types.
+sub composerTotal {
+	my $request = shift;
+
+	$request->setStatusProcessing();
+	composerRead($request->client, $request->getParam('id'), 0, sub {
+		$request->addResult('total', shift->{total} || 0);
+		$request->setStatusDone();
+	});
+}
+
+# Qobuz's answer (its albums) for a composer; {} for none, or for other albums than asked for. (The first 200 are the Qobuz
+# plugin's own read, its getArtist's, and share its cache.)
+sub composerRead {
+	my ($client, $id, $offset, $cb) = @_;
+
+	Plugins::Qobuz::Plugin::getAPIHandler($client)->_get('artist/get', sub {
+		my $result = shift;
+		my $albums = ref $result && ref $result->{albums} ? $result->{albums} : {};
+		$cb->(defined $albums->{offset} && $albums->{offset} != $offset ? {} : $albums);
+	}, {
+		artist_id => $id,
+		extra     => 'albums',
+		limit     => Plugins::Qobuz::API::Common::QOBUZ_DEFAULT_LIMIT(),
+		($offset ? (offset => $offset) : ()),
+	});
 }
 
 # 200 of the releases of an album's label from a place ($offset) in Qobuz's list of them, without those of the types not wanted
@@ -235,12 +280,17 @@ sub handleFeed {
 
 # The page's address for a favourite holds its ids, never its place in the list, which moves when another is removed. LMS reads
 # the 0 (the one item given here) and what follows the dot; $what: all favourites, or the ids as favourites() wrote them. A
-# label's releases have such an address too ("label-<an album's id>-<types not wanted>-<from>"), and a composer ("composer-<id>").
+# label's releases have such an address too ("label-<an album's id>-<types not wanted>-<from>"), a composer ("composer-<id>")
+# and a composer's releases ("releases-<id>-<types not wanted>-<from>").
 sub favourite {
 	my ($client, $cb, $args, $what, $n) = @_;
 
 	if ($what =~ /^label-(\w+)-([a-z-]+)-(\d+)$/) {
 		return $cb->({ items => [{ name => cstring($client, 'PLUGIN_QOBUZ_LABEL'), url => \&labelReleases, passthrough => [$1, $2, $3] }] });
+	}
+
+	if ($what =~ /^releases-(\d+)-([a-z-]+)-(\d+)$/) {
+		return $cb->({ items => [{ name => cstring($client, 'PLUGIN_QOBUZ_RELEASES'), url => \&composerReleases, passthrough => [$1, $2, $3] }] });
 	}
 
 	if ($what =~ /^composer-(\d+)$/) {

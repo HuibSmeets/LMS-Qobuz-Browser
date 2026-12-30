@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.19 — 2026-12-30
+
+### Improvements
+- A composer's albums, EPs and singles go on past the first 200 releases too: More opens a list that reads on as you scroll, as a label's does.
+
 ## 0.1.24.18 — 2026-12-30
 
 ### Improvements
