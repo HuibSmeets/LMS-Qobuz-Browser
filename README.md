@@ -35,7 +35,7 @@ This is a version by **hsmeets**, based on [the original by CrystalGipsy](https:
 | **Settings** | Choose which parts of artist, album and label pages you see |
 | **Dutch** | The page and its settings, where Material is in Dutch |
 
-The settings are in LMS under **Settings → Qobuz Browser**. Every change is in the [changelog](CHANGELOG.md). The pictures below are of the original, so some pages look a little different now.
+The settings are in LMS under **Settings → Qobuz Browser**. Every change is in the [changelog](CHANGELOG.md). The pictures below are of this version, in Material's light theme.
 
 ## The pages
 
@@ -49,19 +49,19 @@ Qobuz's new releases, bestsellers, press picks and own selection, each with **Mo
 
 Tick one genre or several, and every row of Discover changes to them, playlists included. Your choice is remembered.
 
-<img src="docs/images/desktop-genre-menu.jpg" width="408" alt="The genre dialog, with Jazz and Electronic ticked"> <img src="docs/images/desktop-genre-jazz.jpg" width="408" alt="Discover showing jazz and electronic">
+<img src="docs/images/desktop-genre-menu.jpg" width="408" alt="The genre dialog, with Jazz and Classical ticked"> <img src="docs/images/desktop-genre-jazz.jpg" width="408" alt="Discover showing jazz and classical">
 
 ### Playlists and My Stuff
 
 Qobuz's playlists by category at the foot of Discover, and your own favourites, playlists and purchases.
 
-<img src="docs/images/desktop-playlists.jpg" width="408" alt="The Playlists row of Discover, showing the Best of 2026 category"> <img src="docs/images/desktop-mystuff.jpg" width="408" alt="My Stuff: favourite artists and releases">
+<img src="docs/images/desktop-playlists.jpg" width="832" alt="The Playlists row of Discover, showing the Best of 2026 category">
 
 ### Lists
 
 A list's tools are in its ⋮ menu: search within, sort, genre, and grid or list. The sort you pick for a list of releases is remembered: one for each list, one for all artists and one for all labels.
 
-<img src="docs/images/desktop-list-tools.jpg" width="408" alt="The menu of a list: Search within, Sort, Genre and Toggle view"> <img src="docs/images/desktop-list-sort.jpg" width="408" alt="The sort choices: Qobuz order, alphabetically, by artist and album, or by year">
+<img src="docs/images/desktop-list-tools.jpg" width="408" alt="The menu of a list: Search within, Sort, Genre and Toggle view"> <img src="docs/images/desktop-list-sort.jpg" width="408" alt="The sort choices: Qobuz order, alphabetically or by artist and album">
 
 <img src="docs/images/desktop-list-within.jpg" width="408" alt="New Releases narrowed by a search within the list"> <img src="docs/images/desktop-list-rows.jpg" width="408" alt="New Releases as a list of rows">
 
@@ -71,13 +71,19 @@ Play, append or play next from under the cover. The info button opens the review
 
 <img src="docs/images/desktop-album.jpg" width="408" alt="An album page: cover, play buttons, facts and tracks"> <img src="docs/images/desktop-review.jpg" width="408" alt="The album review">
 
-<img src="docs/images/desktop-album-menu.jpg" width="408" alt="The album menu, with Add to Qobuz favourites at the end"> <img src="docs/images/desktop-credits.jpg" width="408" alt="The credits of an album">
+<img src="docs/images/desktop-credits.jpg" width="408" alt="The credits of an album">
 
 ### Artists
 
 Songs, albums, EPs and singles, with the biography and similar artists behind the info button.
 
-<img src="docs/images/desktop-artist.jpg" width="408" alt="An artist page"> <img src="docs/images/desktop-biography.jpg" width="408" alt="The artist biography, with similar artists below it">
+<img src="docs/images/desktop-artist.jpg" width="408" alt="An artist page"> <img src="docs/images/desktop-biography.jpg" width="408" alt="The biography of a composer">
+
+### Composers and labels
+
+Tap a composer or the label under an album's cover for all their releases. The list goes on as you scroll.
+
+<img src="docs/images/desktop-composer.jpg" width="408" alt="The page of a composer, with a photo and albums"> <img src="docs/images/desktop-label.jpg" width="408" alt="The releases of a label">
 
 ### Search
 
@@ -91,7 +97,7 @@ The same pages and menus, in one column.
 
 <img src="docs/images/phone-discover.jpg" width="196" alt="Discover on a phone"> <img src="docs/images/phone-genre-menu.jpg" width="196" alt="The genre dialog on a phone"> <img src="docs/images/phone-list-tools.jpg" width="196" alt="The menu of a list on a phone"> <img src="docs/images/phone-album.jpg" width="196" alt="An album on a phone">
 
-<img src="docs/images/phone-artist.jpg" width="196" alt="An artist on a phone"> <img src="docs/images/phone-biography.jpg" width="196" alt="The artist biography on a phone"> <img src="docs/images/phone-credits.jpg" width="196" alt="The credits of an album on a phone"> <img src="docs/images/phone-search.jpg" width="196" alt="Search results on a phone">
+<img src="docs/images/phone-artist.jpg" width="196" alt="An artist on a phone"> <img src="docs/images/phone-biography.jpg" width="196" alt="A biography on a phone"> <img src="docs/images/phone-credits.jpg" width="196" alt="The credits of an album on a phone"> <img src="docs/images/phone-search.jpg" width="196" alt="Search results on a phone">
 
 ## Requirements
 

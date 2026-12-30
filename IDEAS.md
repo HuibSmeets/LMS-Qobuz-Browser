@@ -19,5 +19,5 @@ Possible improvements to this fork of Qobuz Browser, for later. Listed on 2026-1
 ## Technical
 
 - [x] **8. Release script and tests.** One command for the version, zip, checksum and tests, kept in this repository.
-- [ ] **9. README for this fork.** It says what this version adds and whom it is based on; its screenshots are still the original's.
+- [x] **9. README for this fork.** It says what this version adds and whom it is based on, with its own screenshots.
 - [ ] **10. Dependence on the Qobuz plugin.** Its internal functions are used here; say so clearly on the page when an update of it breaks them.
