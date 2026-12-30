@@ -365,9 +365,11 @@
 .lpill .svgi { width: 18px; height: 18px; opacity: 1; }
 .lpill > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lpill.rwho { border-color: transparent; background: color-mix(in srgb, var(--active) 12%, transparent); }
+/* a composer: between an artist's and the outlined buttons, half the tint and their outline */
+.rcomps .lpill.rwho { border-color: var(--line); background: color-mix(in srgb, var(--active) 6%, transparent); }
 .lpill.rmore, .qroot.touch .lpill.rmore { padding: 0 12px; }
 .qroot:not(.touch) .lpill:hover { background: var(--hover); }
-.qroot:not(.touch) .lpill.rwho:hover { background: color-mix(in srgb, var(--active) 20%, transparent); }
+.qroot:not(.touch) .rcomps .lpill.rwho:hover, .qroot:not(.touch) .lpill.rwho:hover { background: color-mix(in srgb, var(--active) 20%, transparent); }
 .lplain { color: var(--text); opacity: var(--sub-op); overflow-wrap: anywhere; }
 .rfact { white-space: nowrap; }   /* a line of facts wraps between them */
 .rmain { display: flex; flex-direction: column; min-width: 0; margin-top: 12px; }

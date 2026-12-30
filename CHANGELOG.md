@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.17 — 2026-12-30
+
+### Improvements
+- An album's composers have a lighter shade than its artists, and an outline, so the three kinds of buttons are told apart.
+
 ## 0.1.24.16 — 2026-12-30
 
 ### Improvements
