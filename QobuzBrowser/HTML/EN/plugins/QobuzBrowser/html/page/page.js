@@ -339,7 +339,7 @@
       "Nothing matches '%1'": "Niets gevonden voor '%1'", 'Review': 'Recensie', 'track': 'nummer', 'tracks': 'nummers',
       'Favourite Artists': 'Favoriete artiesten', 'Favourite Releases': 'Favoriete releases', 'Favourite Songs': 'Favoriete nummers',
       'My Playlists': 'Mijn afspeellijsten', 'My Purchases': 'Mijn aankopen',
-      'Load more': 'Meer laden', 'Only the first %1 releases are loaded': 'Alleen de eerste %1 releases zijn geladen',
+      'About this label': 'Over dit label', 'Load more': 'Meer laden', 'Only the first %1 releases are loaded': 'Alleen de eerste %1 releases zijn geladen',
       'Sort': 'Sorteren', "Qobuz's order": 'Volgorde van Qobuz', 'Default order': 'Standaardvolgorde', 'Alphabetically': 'Alfabetisch',
       'By artist and album': 'Op artiest en album', 'Year (newest first)': 'Jaar (nieuwste eerst)', 'Year (oldest first)': 'Jaar (oudste eerst)'
     }
@@ -1469,6 +1469,33 @@
     });
   }
   function shows(key) { return HIDDEN.indexOf(key) < 0; }
+  // A label's image and text, where its people have made them (Plugin.pm: labelInfo); none: neither
+  function labelInfo(name) {
+    return kept('label ' + name, function () { return rpc(['qobuzbrowser', 'labelinfo', 'name:' + name, 'lang:' + String(store.state.lang || '').slice(0, 2)]); })
+      .then(function (r) { return { image: String(r.image || ''), text: String(r.text || '') }; }, function () { return { image: '', text: '' }; });
+  }
+  // Such a text's Markdown: headings, lists, bold, italic and links; anything else as it is
+  function mdHtml(md) {
+    var inline = function (s) {
+      return s.split(/(\[[^\]]+\]\(https?:\/\/[^\s()]*(?:\([^\s()]*\)[^\s()]*)*\))/).map(function (x, i) {
+        if (i % 2) { var l = /^\[([^\]]+)\]\((.*)\)$/.exec(x); return '<a href="' + esc(l[2]) + '" target="_blank" rel="noopener noreferrer">' + esc(l[1]) + '</a>'; }
+        return esc(x).replace(/\*\*(\S(?:.*?\S)?)\*\*/g, '<b>$1</b>').replace(/\*(\S(?:.*?\S)?)\*/g, '<i>$1</i>');
+      }).join('');
+    };
+    var out = [], para = [], list = [];
+    var end = function () {
+      if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; }
+      if (list.length) { out.push('<ul>' + list.map(function (x) { return '<li>' + inline(x) + '</li>'; }).join('') + '</ul>'); list = []; }
+    };
+    String(md).split(/\r\n?|\n/).forEach(function (line) {
+      var t = line.trim(), h = /^#{1,6}\s+(.*?)\s*#*$/.exec(t), li = /^[-*+]\s+(.*)$/.exec(t);
+      if (!t || h) { end(); if (h) { out.push('<h3>' + inline(h[1]) + '</h3>'); } return; }
+      if (li) { if (para.length) { end(); } list.push(li[1]); return; }
+      if (list.length) { list[list.length - 1] += ' ' + t; } else { para.push(t); }
+    });
+    end();
+    return out.join('');
+  }
   // How many releases a composer or a label has (what: the command, its argument)
   function totalOf(cmd, arg) {
     return kept('total ' + arg, function () { return rpc(['qobuzbrowser', cmd, arg]); }).then(function (r) { return Number(r.total) || 0; }, function () { return 0; });
@@ -1479,14 +1506,14 @@
     // a composer (composersOf) or a label (its page is an artist's; Plugin.pm: label): their releases go on past the first 200 (artLists), so how many there are
     var own = it.addr.tag === 'qobuzbrowser' ? it.addr.id : '', by = /^0-composer-(\d+)$/.exec(own), lab = /^0-labelpage-(\w+)$/.exec(own);
     var total = by ? totalOf('composertotal', 'id:' + by[1]) : lab ? totalOf('labeltotal', 'album:' + lab[1]) : 0;
-    return Promise.all([artistMenu(it.addr), readSettings(), total]).then(function (x) {
+    return Promise.all([artistMenu(it.addr), readSettings(), total, lab ? labelInfo(it.title) : null]).then(function (x) {
       var m = x[0], batch = by ? '0-releases-' + by[1] + '-' : lab ? '0-label-' + lab[1] + '-' : '';
       var rel = m.rows[T.PLUGIN_QOBUZ_RELEASES];
       // Songs and Similar Artists: read when their rows come into view (artRow)
       return (rel ? releaseGroups(rel) : Promise.resolve([])).then(function (groups) {
         if (my !== S) { return ''; }   // another step is on view: this answer is dropped (Material's isCurrentReq)
         var was = S.ART && S.ART.it === it ? S.ART : {};   // the step's, drawn again (Back, a resize)
-        ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, songsAll: was.songsAll, simAll: was.simAll, bio: was.bio !== undefined ? was.bio : null, latest: latestOf(groups), photo: was.photo || undefined, label: !!lab,
+        ART = S.ART = { it: it, m: m, groups: groups, songs: was.songs || null, sim: was.sim || null, songsAll: was.songsAll, simAll: was.simAll, bio: x[3] ? x[3].text || null : was.bio !== undefined ? was.bio : null, latest: latestOf(groups), photo: was.photo || undefined, label: x[3],
           by: x[2] > LAB_STEP ? { batch: batch, total: x[2] } : null };
         if (sortsNow().indexOf(S.sort) < 0) { S.sort = 'qobuz'; }
         return (S.info && m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? loadBio(ART) : Promise.resolve()).then(artistHtml);
@@ -1514,9 +1541,10 @@
   function titleHtml(it) {
     return '<div class="rtl" data-r="' + (REG.push(it) - 1) + '"><h2 class="rt">' + esc(it.title) + '</h2>' + menuBtn(it) + '</div>';
   }
-  function textPanel(cls, title, icon, text, credit) {
+  // (html: the text, drawn already)
+  function textPanel(cls, title, icon, text, credit, html) {
     return '<section class="' + cls + '"><div class="ghdr rfocus" tabindex="-1"><span class="hico">' + mi(icon) + '</span><span class="gt">' + esc(title) + '</span></div><div class="rtext">' +
-      paras(text).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + (credit ? '<p class="rcred">' + esc(credit) + '</p>' : '') + '</div></section>';
+      (html || paras(text).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('')) + (credit ? '<p class="rcred">' + esc(credit) + '</p>' : '') + '</div></section>';
   }
   function closeHtml() {
     return '<div class="rclose"><button class="pill" type="button" data-rclose="1">' + mi('close') + '<span>' + esc(tr('Close')) + '</span></button></div>';
@@ -1549,14 +1577,15 @@
     return '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true">' + (by ? pic(img, 'person').replace('<img ', '<img title="' + esc(by) + '" ') : pic(img, 'person'));
   }
   function artistHtml() {
-    var A = ART, m = A.m, it = A.it, img = m.image || it.big || it.image, by = '';
+    var A = ART, m = A.m, it = A.it, img = A.label ? A.label.image : m.image || it.big || it.image, by = '';
+    var info = A.label ? A.label.text && tr('About this label') : m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] && T.PLUGIN_QOBUZ_BIOGRAPHY;
     if (!img && A.photo) { img = A.photo.url; by = A.photo.by; }
     if (!img && !A.label && A.photo === undefined) { findPhoto(A); }
     var facts = A.groups.filter(function (g) { return g.head; }).map(function (g) { return A.by ? g.head.replace(/\)$/, '+)') : g.head; }).join(' · ');
     return '<div class="rel art">' +
       '<div class="rside">' +
         // Qobuz's whole photo, fitted in the cover's square over a blurred copy of itself
-        '<div class="rcov photo">' + (img ? photoHtml(img, by) : pic('', A.label ? 'album' : 'person')) + (m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] ? infoBtn(T.PLUGIN_QOBUZ_BIOGRAPHY) : '') + '</div>' +
+        '<div class="rcov photo">' + (img ? photoHtml(img, by) : pic('', A.label ? 'album' : 'person')) + (info ? infoBtn(info) : '') + '</div>' +
         // (no play pills: all of an artist's songs or releases at once is more than anyone plays)
         '<div class="rbar"></div>' +
         '<div class="rinfo">' +
@@ -1636,7 +1665,7 @@
   }
   // The biography in the lists' place (as an album's review): its paragraphs, Close at its foot.
   function bioHtml() {
-    return textPanel('panel rbio', T.PLUGIN_QOBUZ_BIOGRAPHY, 'person', ART.bio) + closeHtml();
+    return (ART.label ? textPanel('panel rbio', tr('About this label'), 'album', '', '', mdHtml(ART.bio)) : textPanel('panel rbio', T.PLUGIN_QOBUZ_BIOGRAPHY, 'person', ART.bio)) + closeHtml();
   }
   function hasInfo(a) { return !!(a.info.desc || a.info.awards); }
   function release() {

@@ -30,7 +30,7 @@ This is a version by **hsmeets**, based on [the original by CrystalGipsy](https:
 | **Genres on the Home page** | Material's Home rows follow the genres you pick |
 | **Album pages** | Facts and links in one tidy block, movements without the name of their work, larger covers |
 | **Composers** | A classical album lists its composers, each with a page of their own |
-| **Label pages** | A label has a page like an artist's, with its albums, EPs and singles |
+| **Label pages** | A label has a page like an artist's, with an image and text of your own if you like |
 | **Labels and composers in full** | Their lists go on as you scroll, past the first 200 releases |
 | **Missing photos** | Filled in by the Music and Artist Information plugin, if you have it |
 | **Settings** | Choose which parts of artist, album and label pages you see |
@@ -99,6 +99,21 @@ The same pages and menus, in one column.
 <img src="docs/images/phone-discover.jpg" width="196" alt="Discover on a phone"> <img src="docs/images/phone-genre-menu.jpg" width="196" alt="The genre dialog on a phone"> <img src="docs/images/phone-list-tools.jpg" width="196" alt="The menu of a list on a phone"> <img src="docs/images/phone-album.jpg" width="196" alt="An album on a phone">
 
 <img src="docs/images/phone-artist.jpg" width="196" alt="An artist on a phone"> <img src="docs/images/phone-biography.jpg" width="196" alt="A biography on a phone"> <img src="docs/images/phone-credits.jpg" width="196" alt="The credits of an album on a phone"> <img src="docs/images/phone-search.jpg" width="196" alt="Search results on a phone">
+
+## Your own label images and texts
+
+Qobuz keeps its label logos and texts to its own apps, so a label's page has a plain disc. You can give it an image and a text of your own. Put them in the folder `qobuzbrowser/labels`, which the plugin makes in LMS's `prefs` folder (LMS shows where that is under **Settings → Information**). An update of the plugin leaves it alone.
+
+| File | What it is |
+|---|---|
+| `Deutsche Grammophon (DG).png` | The image: png, jpg or webp, best square and about 600 × 600 |
+| `Deutsche Grammophon (DG).md` | The text, for any language without one of its own |
+| `Deutsche Grammophon (DG).nl.md` | The text in Dutch (`en`, `de`, `fr` and so on for others) |
+
+- Name the file after the label as Qobuz writes it. Capitals, accents and punctuation don't matter, and what is in brackets at the end may be left out.
+- Each file is optional. The text opens with the info button.
+- The text can have headings, lists, bold, italic and links in Markdown.
+- Reload the page to see a new file.
 
 ## Requirements
 

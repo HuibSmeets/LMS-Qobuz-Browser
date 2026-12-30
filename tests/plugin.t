@@ -5,16 +5,20 @@ use Test::More;
 use FindBin;
 use File::Temp;
 
-our (%PREF, %DISPATCH, @EXEC, $SIGNAL, @QFEED, @ASK, %API);
+our (@RAW, @SENT, $DIR, %PREF, %DISPATCH, @EXEC, $SIGNAL, @QFEED, @ASK, %API);
 
 BEGIN {
 	$SIGNAL = 0;
-	$INC{$_} = 'stand-in' for qw(Slim/Plugin/OPMLBased.pm Slim/Web/Settings.pm Slim/Control/Request.pm Slim/Utils/Log.pm
+	$INC{$_} = 'stand-in' for qw(Slim/Plugin/OPMLBased.pm Slim/Web/Settings.pm Slim/Web/HTTP.pm Slim/Web/Pages.pm Slim/Control/Request.pm Slim/Utils/Log.pm
 		Slim/Utils/Prefs.pm Slim/Utils/PluginManager.pm Slim/Utils/Strings.pm JSON/XS/VersionOneAndTwo.pm URI/Escape.pm
 		Plugins/Qobuz/Plugin.pm Plugins/Qobuz/HomeExtras.pm);
+	our $DIR = File::Temp->newdir;
+	our @SENT;
 
 	package main; sub WEBUI () {1} sub INFOLOG () {0}
 	package Slim::Plugin::OPMLBased; sub initPlugin { }
+	package Slim::Web::Pages; sub addRawFunction { @main::RAW = @_[1, 2] }
+	package Slim::Web::HTTP; sub sendStreamingFile { push @main::SENT, [ @_[2, 3] ] } sub closeHTTPSocket { }
 	package Slim::Web::HTTP::CSRF; sub protectName { $_[1] } sub protectURI { $_[1] }
 	package Slim::Web::Settings; sub new { }
 	sub handler { my ($c, $client, $p) = @_; my ($prefs, @names) = $c->prefs; if ($p->{saveSettings}) { $prefs->set($_, $p->{"pref_$_"}) for @names } $c->beforeRender($p); $p }
@@ -26,11 +30,11 @@ BEGIN {
 	package Slim::Utils::Log; sub addLogCategory { bless {}, 'StandIn' }
 	sub import { no strict 'refs'; my $p = caller; *{"${p}::logger"} = sub { bless {}, 'StandIn' } }
 	package Prefs; sub init { my ($s, $h) = @_; exists $main::PREF{$_} or $main::PREF{$_} = $h->{$_} for keys %$h } sub get { $main::PREF{$_[1]} } sub set { $main::PREF{$_[1]} = $_[2] }
-	package Slim::Utils::Prefs; sub preferences { bless {}, 'Prefs' }
+	package Slim::Utils::Prefs; sub dir { "$main::DIR" } sub preferences { bless {}, 'Prefs' }
 	sub import { no strict 'refs'; my $p = caller; *{"${p}::preferences"} = \&preferences }
 	package Slim::Utils::Strings; sub import { no strict 'refs'; my $p = caller; *{"${p}::cstring"} = sub { $_[1] } }
 	package JSON::XS::VersionOneAndTwo; sub import { no strict 'refs'; my $p = caller; *{"${p}::$_"} = sub { } for qw(to_json from_json) }
-	package URI::Escape; sub import { no strict 'refs'; my $p = caller; *{"${p}::$_"} = sub { } for qw(uri_escape uri_unescape) }
+	package URI::Escape; sub import { no strict 'refs'; my $p = caller; *{"${p}::uri_escape"} = sub { my $t = shift; $t =~ s/([^A-Za-z0-9._~-])/sprintf '%%%02X', ord $1/ge; $t }; *{"${p}::uri_unescape"} = sub { my $t = shift; $t =~ s/%([0-9A-F]{2})/chr hex $1/gie; $t } }
 	package Plugins::MaterialSkin::Plugin; sub signalHomeExtraUpdate { $main::SIGNAL++ }
 	package Plugins::MaterialSkin::HomeExtraBase; sub initPlugin { my ($c, %a) = @_; no strict 'refs'; my $t = $a{tag}; *{"${c}::tag"} = sub { $t }; *{"${c}::feed"} = sub { $a{feed} } }
 	package Plugins::Qobuz::HomeExtraBase; our @ISA = ('Plugins::MaterialSkin::HomeExtraBase'); sub handleExtra { push @main::EXEC, 'original'; $_[2]->({}) }
@@ -150,6 +154,45 @@ subtest "a label's page" => sub {
 	is scalar(@ASK), 1, 'one read';
 	is_deeply $page->(total => 4, fail => 1), [], 'no answer';
 	is_deeply $page->(noAlbum => 1), [], 'no album';
+};
+
+subtest "a label's own image and text" => sub {
+	my $dir = "$DIR/qobuzbrowser/labels";
+	ok -d $dir, 'the folder is made';
+	my $put = sub { my ($name, $text) = @_; open(my $fh, '>', "$dir/$name") or die $!; print $fh $text };
+	my $info = sub { my ($name, $lang) = @_; my $r = command('labelinfo', name => $name, lang => $lang); is $r->{done}, 1, 'answered'; $r->{r} };
+	is_deeply $info->('Deutsche Grammophon (DG)', 'nl'), {}, 'none';
+
+	$put->('Deutsche Grammophon (DG).PNG', 'x');
+	$put->('deutsche grammophon.md', "\xEF\xBB\xBFFor \xC3\xA9veryone");
+	$put->('Deutsche Grammophon.nl.md', 'Voor ons');
+	my $dg = $info->('Deutsche Grammophon (DG)', 'NL');
+	like $dg->{image}, qr{^/plugins/QobuzBrowser/labels/Deutsche%20Grammophon%20%28DG%29\.PNG\?t=\d+$}, 'its image';
+	is $dg->{text}, 'Voor ons', 'the text in the language of the page';
+	is $info->('Deutsche Grammophon (DG)', 'de')->{text}, "For \x{e9}veryone", 'another language: the one for any';
+	is $info->('Deutsche Grammophon (DG)')->{text}, "For \x{e9}veryone", 'no language known';
+
+	$put->('ECM.en.md', 'English'); $put->('ECM.de.md', 'Deutsch');
+	is $info->('ECM', 'nl')->{text}, 'English', 'no text for any: English';
+	is $info->('ECM', 'de')->{text}, 'Deutsch', 'or its own';
+	is_deeply $info->('ECM Records', 'nl'), {}, 'another label';
+	$put->("Disques Fran\xC3\xA7ais - Go.jpg", 'x');
+	ok $info->("Disques Fran\x{e7}ais / Go!", 'nl')->{image}, 'characters a file cannot have, accents';
+	$put->("Cafe\xCC\x81.webp", 'x');
+	ok $info->("Caf\xC3\xA9", 'nl')->{image}, "a Mac's way of writing them";
+	$put->('Empty.md', " \n");
+	is_deeply $info->('Empty', 'nl'), {}, 'an empty text';
+	is_deeply $info->($_, 'nl'), {}, 'no name' for undef, '', '(DG)', '!!!';
+
+	{
+		package Web; sub new { bless { path => $_[1] }, $_[0] } sub connected { 1 } sub request { $_[0] } sub uri { $_[0] } sub path { $_[0]{path} }
+		sub code { $_[0]{code} = $_[1] } sub header { } sub content_type { } sub content { } sub send_response { }
+	}
+	my $get = sub { @SENT = (); my $w = Web->new(shift); $RAW[1]->($w, $w); [ $w->{code}, map { @$_ } @SENT ] };
+	like 'plugins/QobuzBrowser/labels/x.png', $RAW[0], 'its address';
+	is_deeply $get->('/plugins/QobuzBrowser/labels/Deutsche%20Grammophon%20%28DG%29.PNG'), [ 200, 'image/png', "$dir/Deutsche Grammophon (DG).PNG" ], 'the image itself';
+	$put->('../secret.png', 'x');
+	is_deeply $get->("/plugins/QobuzBrowser/labels/$_"), [404], "not $_" for 'none.png', 'ECM.en.md', '..%2Fsecret.png', '', '..';
 };
 
 subtest 'composers' => sub {

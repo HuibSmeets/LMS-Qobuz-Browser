@@ -421,6 +421,9 @@
 .qroot:not(.touch) .rhd.rplay:hover .lbtns, .qroot:not(.touch) .rhd.rplay:hover .tmenu { visibility: visible; }
 .rtext { padding: 4px 16px 12px; line-height: 1.6; }
 .rtext p { margin: 8px 0; }
+.rtext h3 { margin: 16px 0 4px; font-size: inherit; font-weight: 500; }
+.rtext ul { margin: 8px 0; padding-left: 20px; }
+.rtext a { color: var(--active); }
 .rtext .rcred { font-size: var(--small); opacity: var(--sub-op); }
 .rawd { cursor: default; }
 /* The pills under the cover, spread across its width: the first at its left edge, the last ending at its right. Upright,

@@ -8,7 +8,9 @@ package Plugins::QobuzBrowser::Plugin;
 use strict;
 use base qw(Slim::Plugin::OPMLBased);
 
+use File::Path qw(make_path);
 use JSON::XS::VersionOneAndTwo;
+use Unicode::Normalize qw(NFD);
 use URI::Escape qw(uri_escape uri_unescape);
 
 use Slim::Control::Request;
@@ -38,11 +40,19 @@ sub initPlugin {
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'homegenres'], [0, 0, 1, \&homeGenres]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'settings'], [0, 1, 1, \&settings]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'labeltotal'], [1, 1, 1, \&labelTotal]);
+	Slim::Control::Request::addDispatch(['qobuzbrowser', 'labelinfo'], [0, 1, 1, \&labelInfo]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'composertotal'], [1, 1, 1, \&composerTotal]);
 	Slim::Control::Request::addDispatch(['qobuzbrowser', 'composers'], [1, 1, 1, \&composers]);
 
 
-	Plugins::QobuzBrowser::Settings->new() if main::WEBUI;
+	if (main::WEBUI) {
+		Plugins::QobuzBrowser::Settings->new();
+		require Slim::Web::HTTP;
+		require Slim::Web::Pages;
+		Slim::Web::Pages->addRawFunction(qr{plugins/QobuzBrowser/labels/}, \&labelImage);
+	}
+	eval { make_path(labelDir()) };
+	$log->warn("Could not make the folder for label images: $@") if $@;
 
 	$class->SUPER::initPlugin(
 		feed   => \&handleFeed,
@@ -223,6 +233,85 @@ sub label {
 		my $albums = Plugins::Qobuz::API::Common::_precacheAlbum(shift->{items} || []) || [];
 		$cb->({ items => [{ name => cstring($client, 'PLUGIN_QOBUZ_RELEASES'), items => [ byType($client, @$albums) ] }] });
 	});
+}
+
+# The images and texts of labels people make themselves, in a folder beside LMS's settings, which an update of the plugin leaves
+# alone: "<label>.png" (or jpg, jpeg, webp), "<label>.nl.md" for a text in one language, "<label>.md" for one in any other.
+sub labelDir { Slim::Utils::Prefs::dir() . '/qobuzbrowser/labels' }
+
+use constant IMAGE_TYPES => { png => 'image/png', jpg => 'image/jpeg', jpeg => 'image/jpeg', webp => 'image/webp' };
+
+sub labelFiles {
+	opendir(my $dir, labelDir()) or return ();
+	return sort grep { !/^\./ && -f labelDir() . "/$_" } readdir $dir;
+}
+
+# A name by its letters and digits alone: a file's can't have every character, and need not have the capitals or the accents
+sub labelKey {
+	my $name = shift;
+	utf8::decode($name) if !utf8::is_utf8($name);
+	$name = lc NFD($name);
+	$name =~ s/\p{Mn}+//g;
+	$name =~ s/[^\p{L}\p{N}]+/ /g;
+	$name =~ s/^ | $//g;
+	return $name;
+}
+
+# What the folder has on a label (name: Qobuz's; lang: the page's language), for the page: its image's address, its text. A
+# file may leave out what Qobuz has in brackets at the end: "Deutsche Grammophon" for "Deutsche Grammophon (DG)".
+sub labelInfo {
+	my $request = shift;
+	my $name = $request->getParam('name');
+	my $lang = lc substr($request->getParam('lang') || '', 0, 2);
+	$name = '' unless defined $name;
+	(my $short = $name) =~ s/\s*\([^()]*\)\s*$//;
+
+	my (%image, %text);
+	foreach my $file (labelFiles()) {
+		if ($file =~ /^(.+)\.(\w+)$/ && IMAGE_TYPES->{lc $2}) { $image{labelKey($1)} ||= $file }
+		elsif ($file =~ /^(.+)\.([a-z]{2})\.md$/i) { $text{labelKey($1)}{lc $2} ||= $file }
+		elsif ($file =~ /^(.+)\.md$/i) { $text{labelKey($1)}{any} ||= $file }
+	}
+
+	my @keys = grep { length } map { labelKey($_) } $name, $short;
+	my ($image) = grep { $_ } map { $image{$_} } @keys;
+	# its own language, the one for any, English, or what there is
+	my ($text) = grep { $_ } map { my $of = $text{$_} || {}; (@$of{$lang, 'any', 'en'}, map { $of->{$_} } sort keys %$of) } @keys;
+
+	# (with its time: a new image under the same name is shown at once)
+	$request->addResult('image', '/plugins/QobuzBrowser/labels/' . uri_escape($image) . '?t=' . (stat(labelDir() . "/$image"))[9]) if $image;
+
+	if ($text && open(my $fh, '<', labelDir() . "/$text")) {
+		read($fh, my $md, 100_000);
+		$md = '' unless defined $md;
+		utf8::decode($md);
+		$md =~ s/^\x{FEFF}//;
+		$request->addResult('text', $md) if $md =~ /\S/;
+	}
+	$request->setStatusDone();
+}
+
+# An image of that folder, to the browser: only a file that is in it
+sub labelImage {
+	my ($httpClient, $response) = @_;
+	return unless $httpClient->connected;
+
+	my ($name) = $response->request->uri->path =~ m{([^/]+)$};
+	$name = uri_unescape(defined $name ? $name : '');
+	my ($type) = map { IMAGE_TYPES->{lc $_} } $name =~ /\.(\w+)$/;
+
+	if ($type && grep { $_ eq $name } labelFiles()) {
+		$response->code(200);
+		$response->header('Cache-Control' => 'max-age=86400');
+		return Slim::Web::HTTP::sendStreamingFile($httpClient, $response, $type, labelDir() . "/$name", '', 'noAttachment');
+	}
+
+	$response->code(404);
+	$response->content_type('text/plain');
+	$response->header('Connection' => 'close');
+	$response->content('');
+	$httpClient->send_response($response);
+	Slim::Web::HTTP::closeHTTPSocket($httpClient);
 }
 
 # 200 of the releases of an album's label from a place ($offset) in Qobuz's list of them, without those of the types not wanted

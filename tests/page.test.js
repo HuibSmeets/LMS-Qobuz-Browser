@@ -66,6 +66,30 @@ test("a list's address", () => {
   assert.deepEqual(listCmd({ tag: 't', id: '', genres: 'Jazz' }).params, ['menu:t', 'genres:Jazz']);
 });
 
+test("a label's own image and text", async () => {
+  const asked = [], env = { S: {}, store: { state: { lang: 'nl-NL' } }, rpc: (c) => { asked.push(c.join('|')); return env.answer; } };
+  const read = (answer) => { env.answer = answer; env.S.reads = {}; return load(['once', 'kept', 'labelInfo'], env).labelInfo('ECM (DG)'); };
+  assert.deepEqual(await read(Promise.resolve({ text: 'x', image: '/a.png' })), { text: 'x', image: '/a.png' });
+  assert.deepEqual(asked, ['qobuzbrowser|labelinfo|name:ECM (DG)|lang:nl']);
+  assert.deepEqual(await read(Promise.resolve({})), { text: '', image: '' });
+  assert.deepEqual(await read(Promise.reject(new Error('no'))), { text: '', image: '' }, 'an older server');
+});
+
+test('Markdown', () => {
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const { mdHtml } = load(['mdHtml'], { esc });
+  const a = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + t + '</a>';
+  [
+    ['one\ntwo\r\n\r\nthree', '<p>one two</p><p>three</p>'],
+    ['# Title #\ntext', '<h3>Title</h3><p>text</p>'],
+    ['Artists:\n- **Karajan**\n- *Argerich*\n  and more\n\nend', '<p>Artists:</p><ul><li><b>Karajan</b></li><li><i>Argerich</i> and more</li></ul><p>end</p>'],
+    ['see [the *site*](https://x.org/a_(b)?c=1&d=*2*).', '<p>see ' + a('https://x.org/a_(b)?c=1&amp;d=*2*', 'the *site*') + '.</p>'],
+    ['<img src=x onerror=1> [x](javascript:alert(1)) [y](https://a"b)', '<p>&lt;img src=x onerror=1&gt; [x](javascript:alert(1)) ' + a('https://a&quot;b', 'y') + '</p>'],
+    ['5 * 3 * 2, 1898 - now', '<p>5 * 3 * 2, 1898 - now</p>'],
+    ['', '']
+  ].forEach(([md, html]) => assert.equal(mdHtml(md), html));
+});
+
 test('when more of a label comes', () => {
   const S = { sort: 'qobuz', q: '' }, CUR = {};
   const { labMore, labGoes } = load(['labMore', 'labWhole', 'labGoes'], { S, CUR, LAB_STEP: 200, LAB_ALL: 5 });

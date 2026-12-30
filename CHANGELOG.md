@@ -4,6 +4,11 @@ All notable changes to **Qobuz Browser** are listed here.
 Versions up to 0.1.24 are by CrystalGipsy. Those from 0.1.24.1 on are by hsmeets: the first three numbers are the version by
 CrystalGipsy they are based on.
 
+## 0.1.24.26 — 2026-12-30
+
+### Improvements
+- A label's page shows an image and a text of your own, from the folder `qobuzbrowser/labels` beside LMS's settings: `<label>.png` (or jpg, webp), `<label>.md`, and `<label>.nl.md` for a text in one language. The README has the details.
+
 ## 0.1.24.25 — 2026-12-30
 
 ### Fixes

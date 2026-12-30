@@ -15,7 +15,7 @@ Possible improvements to this fork of Qobuz Browser, for later. Listed on 2026-1
 - [x] **6. Clickable composers.** Done as buttons under an album's artists, from Qobuz's own track data.
 - [x] **7. Warning before replacing a large queue.** Not needed any more: artist and composer pages have no play buttons.
 - [x] **11. Composers past 200 releases.** More as you scroll, as for a label, in the list that More opens.
-- [ ] **12. Label logos.** A collection of label images made by hand, shown on the label page in place of the disc. (Qobuz refuses its own logos and texts to the Qobuz plugin: 405 on `label/page`.)
+- [x] **12. Label logos.** Images and texts made by hand, from a folder on the LMS, shown on the label page. (Qobuz refuses its own logos and texts to the Qobuz plugin: 405 on `label/page`.)
 
 ## Technical
 
