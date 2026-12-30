@@ -3,6 +3,11 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.24.13 — 2026-12-30
+
+### Improvements
+- With release types left out, a label's list goes on until it has 200 of the others. It looks through at most the label's first 1000 releases.
+
 ## 0.1.24.12 — 2026-12-30
 
 ### Improvements

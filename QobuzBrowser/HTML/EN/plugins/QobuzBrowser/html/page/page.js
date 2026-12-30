@@ -1158,23 +1158,17 @@
   }
   function listKind(l) { return l.type === 'sec' ? 'album' : l.type === 'pl' ? 'wide' : l.type === 'ms' ? MS[l.key].kind : l.kind; }
   function loadList(l) {
-    return listTarget(l).then(function (a) { return a ? readList(a, LMS_BATCH_SIZE, listKind(l)) : { count: 0, items: [] }; })
-      .then(function (d) { return l.type === 'lab' ? labelShown(l, d) : d; });
+    return listTarget(l).then(function (a) { return a ? readList(a, LMS_BATCH_SIZE, listKind(l)) : { count: 0, items: [] }; });
   }
-  // A label's releases without those of a type the settings leave out on an artist's page. Its rows don't say their type: the
-  // server names the places of those to leave out (Plugin.pm: labelHidden). Not told, or of another list: all of them.
-  function labelShown(l, d) {
+  // Where a label's releases are, from an album (it) of it: the plugin's label row; with release types the settings leave out,
+  // our own list without them, which goes on to 200 of the others (Plugin.pm: labelReleases).
+  function labelAt(row, it) {
     return readSettings().then(function () {
-      if (!l.album || ['albums', 'eps', 'singles'].every(shows)) { return d; }
-      return kept('label ' + l.album, function () { return rpc(['qobuzbrowser', 'labelhidden', 'album:' + l.album]); }).then(function (r) {
-        var out = String(r.hidden == null ? '' : r.hidden).split(',');
-        if (Number(r.count) !== d.count) { return d; }
-        var items = d.items.filter(function (x) { return !x.addr || out.indexOf(x.addr.id.split('.').pop()) < 0; });
-        return { count: items.length, items: items };
-      }, function () { return d; });
+      var out = ['albums', 'eps', 'singles'].filter(function (k) { return !shows(k); }), id = qobuzId(it);
+      return out.length && id ? { tag: 'qobuzbrowser', id: '0-label-' + id + '-' + out.join('-') } : row;
     });
   }
-  function listCmd(a) { return { command: [a.tag, 'items'], params: ['menu:' + a.tag].concat(a.genres ? ['genres:' + a.genres] : []) }; }
+  function listCmd(a) { return { command: [a.tag, 'items'], params: ['menu:' + a.tag].concat(a.id ? ['item_id:' + a.id] : [], a.genres ? ['genres:' + a.genres] : []) }; }
   // A list opened (See all): once its row is read (reading), Material's tap on it; a Home list, Material's fetchItems on
   // its command.
   function openList(target, next, ev) {
@@ -2191,8 +2185,8 @@
     if (t.closest('.rinfo-btn') || t.closest('[data-rclose]')) { if (!menuOpen()) { toggleInfo(); } return; }
     if (t.closest('.rcredits')) { tap(REL.a.info.cred, { page: 'credits', cred: { artists: REL.a.artists, tracks: REL.a.tracks } }, e); return; }
     if (t.closest('.rlabel')) {
-      var lab = { type: 'lab', addr: REL.a.labelAddr, kind: 'album', title: REL.a.facts.label, icon: 'album', album: qobuzId(REL.it) };
-      tap(REL.a.labelAddr, { page: 'list', list: lab, sort: keptSort(lab), q: '' }, e);
+      var lab = { type: 'lab', addr: null, kind: 'album', title: REL.a.facts.label, icon: 'album' };
+      openList(labelAt(REL.a.labelAddr, REL.it).then(function (a) { lab.addr = a; return a; }), { page: 'list', list: lab, sort: keptSort(lab), q: '' }, e);
       return;
     }
     if (t.closest('.rqobuz')) { view.click({ id: 'qobuzbrowser:web', weblink: qobuzAlbum(REL.it), title: REL.it.title }, 0, e); return; }
