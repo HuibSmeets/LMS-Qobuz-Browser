@@ -130,7 +130,7 @@
   <h1>Qobuz Browser — for Lyrion Music Server</h1>
   <p class="tagline">A more modern Material interface for the Qobuz streaming service plugin.</p>
   <div class="badges">
-    <span class="badge accent">v0.1.24</span>
+    <span class="badge accent">v0.1.35</span>
     <span class="badge">Needs the Qobuz plugin</span>
     <span class="badge">Material Skin 6.5.1+</span>
   </div>
@@ -152,7 +152,7 @@
 <div class="card"><h4>My Stuff</h4><p>Your favourite artists, releases and songs, your playlists and your purchases</p></div>
 <div class="card"><h4>Album pages</h4><p>Cover, facts and tracks, with the review, awards, booklet and credits where Qobuz has them</p></div>
 <div class="card"><h4>Artist pages</h4><p>Photo, biography, songs, releases and similar artists</p></div>
-<div class="card"><h4>Credits</h4><p>Everyone on the album, with their roles and tracks</p></div>
+<div class="card"><h4>Credits</h4><p>Everyone on the album, with their roles and tracks, as tiles or a list</p></div>
 <div class="card"><h4>Search</h4><p>Artists, releases, songs and playlists, with your recent searches</p></div>
 <div class="card"><h4>Lists your way</h4><p>Sort, search within, grid or list, with your sort of releases remembered</p></div>
 <div class="card"><h4>Play</h4><p>Play, shuffle, append or play next, from Material's own menus</p></div>
@@ -171,17 +171,17 @@
 <p class="shots"><a href="docs/images/desktop-genre-menu.jpg"><img src="docs/images/desktop-genre-menu.jpg" width="408" alt="The genre dialog, with Jazz and Electronic ticked" loading="lazy"></a> <a href="docs/images/desktop-genre-jazz.jpg"><img src="docs/images/desktop-genre-jazz.jpg" width="408" alt="Discover showing jazz and electronic" loading="lazy"></a></p>
 <h3 id="playlists-and-my-stuff">Playlists and My Stuff</h3>
 <p>Qobuz's playlists by category at the foot of Discover, and your own favourites, playlists and purchases.</p>
-<p class="shots"><a href="docs/images/desktop-playlists.jpg"><img src="docs/images/desktop-playlists.jpg" width="408" alt="The Playlists row of Discover, showing the Best of 2026 category" loading="lazy"></a> <a href="docs/images/desktop-mystuff.jpg"><img src="docs/images/desktop-mystuff.jpg" width="408" alt="My Stuff: favourite artists and releases" loading="lazy"></a></p>
+<p class="shots"><a href="docs/images/desktop-playlists.jpg"><img src="docs/images/desktop-playlists.jpg" width="408" alt="The Playlists row of Discover, showing the Best of 2026 category" loading="lazy"></a> <a href="docs/images/desktop-mystuff.jpg"><img src="docs/images/desktop-mystuff.jpg" width="408" alt="My Stuff: favourite artists and playlists" loading="lazy"></a></p>
 <h3 id="lists">Lists</h3>
 <p>A list's tools are in its ⋮ menu: search within, sort, genre, and grid or list. The sort you pick for a list of releases is remembered: one for each list, one for all artists and one for all labels.</p>
 <p class="shots"><a href="docs/images/desktop-list-tools.jpg"><img src="docs/images/desktop-list-tools.jpg" width="408" alt="The menu of a list: Search within, Sort, Genre and Toggle view" loading="lazy"></a> <a href="docs/images/desktop-list-sort.jpg"><img src="docs/images/desktop-list-sort.jpg" width="408" alt="The sort choices: Qobuz order, alphabetically, by artist and album, or by year" loading="lazy"></a></p>
 <p class="shots"><a href="docs/images/desktop-list-within.jpg"><img src="docs/images/desktop-list-within.jpg" width="408" alt="New Releases narrowed by a search within the list" loading="lazy"></a> <a href="docs/images/desktop-list-rows.jpg"><img src="docs/images/desktop-list-rows.jpg" width="408" alt="New Releases as a list of rows" loading="lazy"></a></p>
 <h3 id="albums">Albums</h3>
-<p>Play, append or play next from under the cover. The info button opens the review and awards, the ⋮ menu holds the rest, Qobuz favourites included, and Credits lists everyone on the album with their roles and tracks.</p>
+<p>Play, append or play next from under the cover. The artists, label and credits are buttons below it, with the booklet where there is one. The info button opens the review and awards, and the ⋮ menu holds the rest, Qobuz favourites included. Credits lists everyone on the album with their roles and tracks, as tiles or a list.</p>
 <p class="shots"><a href="docs/images/desktop-album.jpg"><img src="docs/images/desktop-album.jpg" width="408" alt="An album page: cover, play buttons, facts and tracks" loading="lazy"></a> <a href="docs/images/desktop-review.jpg"><img src="docs/images/desktop-review.jpg" width="408" alt="The album review" loading="lazy"></a></p>
 <p class="shots"><a href="docs/images/desktop-album-menu.jpg"><img src="docs/images/desktop-album-menu.jpg" width="408" alt="The album menu, with Add to Qobuz favourites at the end" loading="lazy"></a> <a href="docs/images/desktop-credits.jpg"><img src="docs/images/desktop-credits.jpg" width="408" alt="The credits of an album" loading="lazy"></a></p>
 <h3 id="artists">Artists</h3>
-<p>Songs, albums, EPs and singles, with the biography and similar artists behind the info button.</p>
+<p>The latest release, songs, albums, EPs and singles, with the biography and similar artists behind the info button.</p>
 <p class="shots"><a href="docs/images/desktop-artist.jpg"><img src="docs/images/desktop-artist.jpg" width="408" alt="An artist page" loading="lazy"></a> <a href="docs/images/desktop-biography.jpg"><img src="docs/images/desktop-biography.jpg" width="408" alt="The artist biography, with similar artists below it" loading="lazy"></a></p>
 <h3 id="search">Search</h3>
 <p>Artists, releases, songs and playlists from all of Qobuz.</p>
@@ -221,6 +221,12 @@
 <p>If Material is on your Home Screen as an app, close it fully and open it again.</p>
 <p>Refresh the same way after an update.</p>
 <p>Open the plugin from <strong>Apps → Qobuz Browser</strong>.</p>
+</section>
+<section id="credits">
+<h2>Credits</h2>
+<ul>
+<li><a href="https://github.com/HuibSmeets">HuibSmeets</a>: the look of the buttons under an album's cover, adapted from their fork, and the report behind the album page's scrolling fix (<a href="https://github.com/SimonArnold002/LMS-Qobuz-Browser/issues/1">issue #1</a>).</li>
+</ul>
 </section>
 <section id="license">
 <h2>License</h2>

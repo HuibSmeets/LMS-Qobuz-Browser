@@ -3,6 +3,25 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.35 — 2026-12-31
+
+A tidier album and artist page, one picture size throughout, and Qobuz favourites in the ⋮ at the top.
+
+### Improvements
+- An album's artists, label, credits and booklet are buttons under its cover, and its details take two lines. Ten artists show at most; More lists them all.
+- Every album and artist has the same size of picture in a window.
+- An artist's Latest release always sits under the photo and fits the room there. The name and counts that stood there are gone: the name is at the top of the page.
+- Add to or Remove from Qobuz favourites is the last choice in the ⋮ at the top right of an artist or album. For an artist it was beside the name under the photo.
+- Credits can be shown as tiles or a list, and remembers your choice.
+- Every ⋮ and the buttons at the top stand where Material puts its own.
+- A swipe on a row's heading does what it does in Material again. A swipe on a row of covers still changes no page, now on a tablet too.
+
+### Fixes
+- In a wide window the first track no longer slides under the title bar. Thanks to HuibSmeets for the report.
+- Album and artist pages no longer show two scroll bars. In a low window the page scrolls as one.
+- An album's list of Qobuz Goodies opens inside the window.
+- A long biography no longer squeezes its heading.
+
 ## 0.1.24 — 2026-12-28
 
 Swiping on a phone, favourites that stay in step, and Back through your searches.

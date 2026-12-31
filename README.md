@@ -13,7 +13,7 @@ A more modern Material interface for the Qobuz streaming service plugin.
 | **My Stuff** | Your favourite artists, releases and songs, your playlists and your purchases |
 | **Album pages** | Cover, facts and tracks, with the review, awards, booklet and credits where Qobuz has them |
 | **Artist pages** | Photo, biography, songs, releases and similar artists |
-| **Credits** | Everyone on the album, with their roles and tracks |
+| **Credits** | Everyone on the album, with their roles and tracks, as tiles or a list |
 | **Search** | Artists, releases, songs and playlists, with your recent searches |
 | **Lists your way** | Sort, search within, grid or list, with your sort of releases remembered |
 | **Play** | Play, shuffle, append or play next, from Material's own menus |
@@ -39,7 +39,7 @@ Tick one genre or several, and every row of Discover changes to them, playlists 
 
 Qobuz's playlists by category at the foot of Discover, and your own favourites, playlists and purchases.
 
-<img src="docs/images/desktop-playlists.jpg" width="408" alt="The Playlists row of Discover, showing the Best of 2026 category"> <img src="docs/images/desktop-mystuff.jpg" width="408" alt="My Stuff: favourite artists and releases">
+<img src="docs/images/desktop-playlists.jpg" width="408" alt="The Playlists row of Discover, showing the Best of 2026 category"> <img src="docs/images/desktop-mystuff.jpg" width="408" alt="My Stuff: favourite artists and playlists">
 
 ### Lists
 
@@ -51,7 +51,7 @@ A list's tools are in its ⋮ menu: search within, sort, genre, and grid or list
 
 ### Albums
 
-Play, append or play next from under the cover. The info button opens the review and awards, the ⋮ menu holds the rest, Qobuz favourites included, and Credits lists everyone on the album with their roles and tracks.
+Play, append or play next from under the cover. The artists, label and credits are buttons below it, with the booklet where there is one. The info button opens the review and awards, and the ⋮ menu holds the rest, Qobuz favourites included. Credits lists everyone on the album with their roles and tracks, as tiles or a list.
 
 <img src="docs/images/desktop-album.jpg" width="408" alt="An album page: cover, play buttons, facts and tracks"> <img src="docs/images/desktop-review.jpg" width="408" alt="The album review">
 
@@ -59,7 +59,7 @@ Play, append or play next from under the cover. The info button opens the review
 
 ### Artists
 
-Songs, albums, EPs and singles, with the biography and similar artists behind the info button.
+The latest release, songs, albums, EPs and singles, with the biography and similar artists behind the info button.
 
 <img src="docs/images/desktop-artist.jpg" width="408" alt="An artist page"> <img src="docs/images/desktop-biography.jpg" width="408" alt="The artist biography, with similar artists below it">
 
@@ -110,6 +110,10 @@ If Material is on your Home Screen as an app, close it fully and open it again.
 Refresh the same way after an update.
 
 Open the plugin from **Apps → Qobuz Browser**.
+
+## Credits
+
+- [HuibSmeets](https://github.com/HuibSmeets): the look of the buttons under an album's cover, adapted from their fork, and the report behind the album page's scrolling fix ([issue #1](https://github.com/SimonArnold002/LMS-Qobuz-Browser/issues/1)).
 
 ## License
 
