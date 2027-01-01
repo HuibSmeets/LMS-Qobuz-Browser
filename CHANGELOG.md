@@ -3,6 +3,17 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.59 — 2027-01-01
+
+A biography you can read at full length, and a search field that opens empty.
+
+### Improvements
+- On a computer, or a tablet on its side, an artist's biography shows in full and scrolls with Similar Artists. It no longer sits in a small box of its own.
+- The Qobuz search field is empty each time you open it, with your recent searches under it.
+
+### Fixes
+- The play buttons on a list's rows change colour as soon as you switch between a dark and a light theme.
+
 ## 0.1.57 — 2027-01-01
 
 The page now sits inside Material's own, works with Material 6.6.0, and uses Material's top bar.

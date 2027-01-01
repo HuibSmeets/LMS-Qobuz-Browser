@@ -5,7 +5,7 @@
    (--background-color, --text-color, --active-color, --popup-background-color, --list-hover-color, --list-item-border-color,
    --std-font-size, --small-font-size), and on its body msk-is-touch or msk-is-non-touch. Classes on the page, set by page.js: its
    own widths (narrow, mid, wide), Material's Round covers off (square), the release view (relview) and what its height leaves
-   room for (low, short, lrow), a step in (sub) and tiles too small for Play shuffled (noshuf-r, noshuf-g); on its fields, one
+   room for (short, lrow), a step in (sub) and tiles too small for Play shuffled (noshuf-r, noshuf-g); on its fields, one
    open (open) and the ⋮ lit (on). Tabs, panels, row headers and tiles are the Discography plugin's, so the two pages
    match. */
 
@@ -292,14 +292,6 @@
 .qroot.lrow .rlatest .git { align-self: end; }
 .qroot.lrow .rlatest .tmenu { grid-area: 1 / 3 / 3 / 4; align-self: center; position: static; }
 .qroot.lrow .rlatest .gbtns { display: none; }
-/* wide: an artist's biography in its own scrolling box, Close and Similar Artists under it; in a short window the whole scrolls */
-.qroot.wide .rel.art .rlist.bio { display: flex; flex-direction: column; height: 100%; }
-.qroot.wide .rel.art .rlist.bio .rbio { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
-.qroot.wide .rel.art .rlist.bio .rbio .rtext { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.qroot.wide .rel.art .rlist.bio .rbio > .ghdr, .qroot.wide .rel.art .rlist.bio > .rclose, .qroot.wide .rel.art .rlist.bio > .panel:not(.rbio) { flex: 0 0 auto; }
-/* too low a window for the text's own box: it scrolls with the rest, one scroll bar (page.js sizeRel) */
-.qroot.wide.low .rel.art .rlist.bio .rbio { flex: none; }
-.qroot.wide.low .rel.art .rlist.bio .rbio .rtext { overflow: visible; }
 .qroot .rcov .ph { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 96px; opacity: 0.5; }
 /* the gap under the pills is the gap above them: the bar's own margin (page.js BAR_GAP) */
 .qroot .rinfo { margin-top: 8px; min-width: 0; max-width: 100%; align-self: stretch; }
@@ -365,7 +357,7 @@
 .qroot .rhd.rplay .lbtns { margin-right: 4px; }
 .msk-is-non-touch .qroot .rhd.rplay:hover { background: var(--hover); cursor: pointer; }
 .msk-is-non-touch .qroot .rhd.rplay:hover .lbtns, .msk-is-non-touch .qroot .rhd.rplay:hover .tmenu { visibility: visible; }
-.qroot .rtext { padding: 4px 16px 12px; line-height: 1.6; overflow: visible; }
+.qroot .rtext { padding: 4px 16px 12px; line-height: 1.6; }
 .qroot .rtext p { margin: 8px 0; }
 .qroot .rtext .rcred { font-size: var(--small); opacity: var(--sub-op); }
 .qroot .rawd { cursor: default; }

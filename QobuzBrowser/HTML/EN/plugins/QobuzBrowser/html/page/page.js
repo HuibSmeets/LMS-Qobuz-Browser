@@ -235,6 +235,7 @@
     // Material's theme changed between dark and light: the page's svg icons in the new one's colour, as Material's own
     v.$watch('darkUi', function () {
       document.querySelectorAll('.qroot .svg-list-img, .qtools .svg-list-img').forEach(function (e) { e.outerHTML = svg(e.dataset.svg); });
+      document.querySelectorAll('.qroot .lbtns [data-svg]').forEach(function (e) { e.src = view.$options.filters.svgIcon(e.dataset.svg, view.darkUi, false); });
     });
     return true;
   }
@@ -673,10 +674,9 @@
     CATS = []; CAT = 0;
   }
   function body() { return R.querySelector('.qb'); }
-  // What scrolls the lists on view: on a wide album or artist, its own list (a biography: its text, but not in a low
-  // window: page.css .low); else the page.
+  // What scrolls the lists on view: on a wide album or artist, its own list; else the page.
   function scroller() {
-    var l = R.querySelector('.qroot:not(.low) .qmain .rlist.bio .rtext') || R.querySelector('.qmain .rlist');
+    var l = R.querySelector('.qmain .rlist');
     return l && l.scrollHeight > l.clientHeight + 1 ? l : body();
   }
   // A step's record: the step on view's (its tab, its genre, its sort, its playlists category), what the step opens, no
@@ -828,7 +828,7 @@
       [PLAY_SHUFFLE_ACTION, 'shuffle', 'other-btn shuf', 'hover-shuffle', view.allowShuffle(m)],
       [PLAY_ACTION, 'play', 'main-btn', 'hover-play', !party && !kioskHides(PLAY_ACTION)]]
       .filter(function (b) { return b[4]; }).map(function (b) {
-        return '<img class="' + b[2] + '" data-act="' + b[1] + '" alt="" title="' + esc(ACTIONS[b[0]].title) + '" src="' + view.$options.filters.svgIcon(b[3], view.darkUi, !list) + '">';
+        return '<img class="' + b[2] + '"' + (list ? ' data-svg="' + b[3] + '"' : '') + ' data-act="' + b[1] + '" alt="" title="' + esc(ACTIONS[b[0]].title) + '" src="' + view.$options.filters.svgIcon(b[3], view.darkUi, !list) + '">';
       }).join('');
   }
   // Material's play buttons for a step, its toolbar's (browse-page.js; browse-functions.js handleListResponse): none in
@@ -1314,8 +1314,8 @@
   function titleHtml(it) {
     return '<div class="rtl" data-r="' + (REG.push(it) - 1) + '"><h2 class="rt">' + esc(it.title) + '</h2>' + menuBtn(it) + '</div>';
   }
-  function textPanel(cls, title, icon, text, credit) {
-    return '<section class="' + cls + '"><div class="ghdr rfocus" tabindex="-1"><span class="hico">' + mi(icon) + '</span><span class="gt">' + esc(title) + '</span></div><div class="rtext grid-scroll selectable">' +
+  function textPanel(title, icon, text, credit) {
+    return '<section class="panel"><div class="ghdr rfocus" tabindex="-1"><span class="hico">' + mi(icon) + '</span><span class="gt">' + esc(title) + '</span></div><div class="rtext selectable">' +
       paras(text).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + (credit ? '<p class="rcred">' + esc(credit) + '</p>' : '') + '</div></section>';
   }
   function closeHtml() {
@@ -1335,7 +1335,7 @@
           (A.latest ? '<div class="rlatest"><div class="rlab">' + esc(tr('Latest release')) + '</div>' + tileHtml(Object.assign({}, A.latest, { image: bigPic(A.latest.image) })) + '</div>' : '') +
         '</div>' +
       '</div>' +
-      '<div class="rmain"><div class="rlist grid-scroll' + (S.info && A.bio !== null ? ' bio' : '') + '">' + artMain() + '</div></div>' +
+      '<div class="rmain"><div class="rlist grid-scroll">' + artMain() + '</div></div>' +
       '</div>';
   }
   // The artist's lists, in order: Songs, each release group (its rows are in: d), Similar Artists. Each is a row whose More
@@ -1394,7 +1394,7 @@
   }
   // The biography in the lists' place (as an album's review): its paragraphs, Close at its foot.
   function bioHtml() {
-    return textPanel('panel rbio', T.PLUGIN_QOBUZ_BIOGRAPHY, 'person', ART.bio) + closeHtml();
+    return textPanel(T.PLUGIN_QOBUZ_BIOGRAPHY, 'person', ART.bio) + closeHtml();
   }
   function hasInfo(a) { return !!(a.info.desc || a.info.awards); }
   function release() {
@@ -1529,7 +1529,7 @@
       dec.innerHTML = x.desc.text.replace(/&copy(?!;)/g, '&copy;');
       var txt = dec.value, cm = /\s*(©[^©]{1,80})$/.exec(txt), credit = cm ? cm[1].trim() : '';
       if (cm) { txt = txt.slice(0, cm.index); }
-      out += textPanel('panel', tr('Review'), 'rate_review', txt, credit);
+      out += textPanel(tr('Review'), 'rate_review', txt, credit);
     }
     if (x.awards && x.awards.rows && x.awards.rows.length) {
       out += '<section class="panel">' + head(T.PLUGIN_QOBUZ_AWARDS, x.awards.rows.length, null, null, 'emoji_events') + '<div class="tracks">' +
@@ -1625,7 +1625,6 @@
     var past = function () { return wide && !!last && foot(rel) > H - 8; };
     if (!art) { fitArtists(side, past); }
     R.classList.toggle('short', past());
-    R.classList.toggle('low', H < 514);   // too low for the biography's own box over Close and Similar Artists (page.css .low)
     // Wide: the list ends on the track row level with the foot of the facts (an artist's lists: at the page's foot).
     var list = rel.querySelector('.rlist');
     if (art) { R.style.setProperty('--rlh', 'none'); return; }
@@ -1660,7 +1659,6 @@
       if (!m) { return; }
       fill(m, art ? artMain() : relMain()); m.scrollTop = 0;
       if (art && !on && S.q) { artFilter(); }
-      m.classList.toggle('bio', art && on);
       if (on) {
         // its head at the top of the page's frame; wide, where it is already, nothing moves
         body().scrollTop += m.getBoundingClientRect().top - body().getBoundingClientRect().top - 8;
@@ -1991,8 +1989,10 @@
     w.parentNode.querySelector('.clr').hidden = false;
     openField(w, true);
   }
+  // Qobuz's search opened or closed: empty each time it opens, as Material's own field is (text-field.js mounted)
   function openSearch(on) {
     var q = qField();
+    if (on && !isOpen(q)) { q.value = ''; }
     if (on) { openField(q, true); } else if (isOpen(q)) { openField(q, false); recentShown(false); }
   }
   // A typed search: Material's entry on the plugin's New search row (from the read made when the field was focused); when
@@ -2194,7 +2194,6 @@
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
-    if (page === 'search') { qField().value = S.search; }
     wField().value = S.q;
     openField(qField(), false);
     openField(wField(), false);
