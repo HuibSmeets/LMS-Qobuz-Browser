@@ -48,11 +48,12 @@ sub postinitPlugin {
 
 	return unless Slim::Utils::PluginManager->isEnabled('Plugins::MaterialSkin::Plugin');
 
-	# The page: loaded into Material's own page (plain subs: called as functions). It opens when Material opens this
+	# The page and its look: loaded into Material's own page (plain subs: called as functions). It opens when Material opens this
 	# plugin's menu or one of its Home shelves' items.
 	# Material before 6.5.1 can't load the page: no shelves either (they would be Qobuz's own again).
 	return unless Plugins::MaterialSkin::Plugin->can('registerPluginJS');
 	Plugins::MaterialSkin::Plugin::registerPluginJS('plugins/QobuzBrowser/html/page/page.js?r=' . $class->_pluginDataFor('version'));
+	Plugins::MaterialSkin::Plugin::registerPluginCSS('plugins/QobuzBrowser/html/page/page.css?r=' . $class->_pluginDataFor('version'));
 
 	if ($qobuz && Plugins::MaterialSkin::Plugin->can('registerHomeExtra')) {
 		eval {

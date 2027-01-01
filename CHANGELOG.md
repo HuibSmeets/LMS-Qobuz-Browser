@@ -3,6 +3,23 @@
 All notable changes to **Qobuz Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.57 — 2027-01-01
+
+The page now sits inside Material's own, works with Material 6.6.0, and uses Material's top bar.
+
+### Improvements
+- Works with Material 6.6.0, its moving pages included. Material 6.5.1 and later still work.
+- The top bar is Material's own: its Back, Home and list of steps, with a list's count under its name.
+- Search and Search within open across the top bar, as Material's own search does.
+- With several genres picked, the genre button stays short. Point at it with a mouse to see them all.
+- A swipe on any cover changes no page on a tablet too, as in Material.
+
+### Fixes
+- In Material 6.6.0, pages no longer open off to one side.
+- In Material 6.6.0, album covers, artist photos and playlist pictures are sharp again.
+- In Material 6.6.0 on a phone, a row of covers scrolls under your finger again.
+- The genre button no longer runs over the tabs when several genres are picked.
+
 ## 0.1.35 — 2026-12-31
 
 A tidier album and artist page, one picture size throughout, and Qobuz favourites in the ⋮ at the top.
