@@ -61,7 +61,7 @@ Play, append or play next from under the cover. The artists, label and credits a
 
 The latest release, songs, albums, EPs and singles, with the biography and similar artists behind the info button.
 
-<img src="docs/images/desktop-artist.jpg" width="408" alt="An artist page"> <img src="docs/images/desktop-biography.jpg" width="408" alt="The artist biography, with similar artists below it">
+<img src="docs/images/desktop-artist.jpg" width="408" alt="An artist page"> <img src="docs/images/desktop-biography.jpg" width="408" alt="The artist biography, at full length">
 
 ### Search
 
