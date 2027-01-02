@@ -8,7 +8,7 @@
       <desc lang="EN">Browse Qobuz as a page in Material Skin, using the Qobuz plugin for everything. Based on the version by CrystalGipsy.</desc>
       <desc lang="NL">Blader door Qobuz op een eigen pagina in Material Skin; de Qobuz-plugin doet het werk. Gebaseerd op de versie van CrystalGipsy.</desc>
       <category>musicservices</category>
-      <url>https://raw.githubusercontent.com/HuibSmeets/LMS-Qobuz-Browser/new-structure/QobuzBrowser.zip</url>
+      <url>https://raw.githubusercontent.com/HuibSmeets/LMS-Qobuz-Browser/main/QobuzBrowser.zip</url>
       <icon>https://raw.githubusercontent.com/HuibSmeets/LMS-Qobuz-Browser/main/QobuzBrowser/HTML/EN/plugins/QobuzBrowser/html/images/QobuzBrowserIcon.png</icon>
       <creator>hsmeets, based on the version by CrystalGipsy</creator>
       <email></email>
