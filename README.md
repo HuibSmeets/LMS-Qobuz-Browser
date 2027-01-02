@@ -115,6 +115,14 @@ Qobuz keeps its label logos and texts to its own apps, so a label's page has a p
 - The text can have headings, lists, bold, italic and links in Markdown.
 - Reload the page to see a new file.
 
+On a Mac, `tools/labels.py` makes these files from Wikipedia, in English and Dutch. Give it label names, or the address of the right article after Qobuz's name for the label:
+
+```bash
+python3 tools/labels.py "ECM Records" "Decca Music Group Ltd.=https://en.wikipedia.org/wiki/Decca_Records"
+```
+
+The files go to **Qobuz labels** in your Documents. Look through them, then copy them to the folder on your LMS. The texts come under Wikipedia's licence, so leave their last line in. A logo mostly belongs to its label, so don't publish those.
+
 ## Requirements
 
 - **Lyrion Music Server**

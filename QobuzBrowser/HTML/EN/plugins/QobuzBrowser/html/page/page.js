@@ -31,6 +31,7 @@
   var opened = null;    // the item Material opened Qobuz Browser's menu for, while the page belongs to it
   var away = false;     // Material shows another of its pages over the menu (an artist, a playlist): the page waits
   var styled = false;   // its CSS is in
+  var CSS = '';         // its CSS, read as Material starts: in the page itself, so a copy Material makes of it has it too
   var LONGPRESS = null; // Material's long-press directive (lib/longpress.js), for the page's back arrow as on Material's
 
   // Qobuz Browser's own menu (its app entry), not Qobuz's: Qobuz keeps its own menu.
@@ -63,9 +64,22 @@
     var v = document.getElementById('browse-view');
     return [v.querySelector('.subtoolbar'), v.querySelector('.lms-list')];
   }
+  // Material 6.6 moves its pages as they change (page-slide.js, page-zoom.js, nowplaying-card.js), and the page, in its browse
+  // view, with them. While it does, where things are on the screen says nothing: then their place in the layout, which no
+  // movement changes.
+  function moving() {
+    var p = browseView().parentNode;
+    return !!(p && p.classList.contains('page-slide')) || document.documentElement.hasAttribute('data-np-card');
+  }
+  function layoutRect(e) {
+    var x = 0, y = 0, w = e.offsetWidth, h = e.offsetHeight;
+    for (; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+    return { left: x, top: y, width: w, height: h, bottom: y + h };
+  }
+  function browseView() { return document.getElementById('browse-view'); }
   function place() {
     if (!host) { return; }
-    var a = browseArea(), t = a[0].getBoundingClientRect(), l = a[1].getBoundingClientRect();
+    var a = browseArea(), at = moving() ? layoutRect : function (e) { return e.getBoundingClientRect(); }, t = at(a[0]), l = at(a[1]);
     var sized = !!(l.width && l.height);
     host.style.left = l.left + 'px';
     host.style.top = t.top + 'px';
@@ -94,7 +108,7 @@
       var m = document.getElementById('browse-search-btn');
       if (m) { m.click(); }
     });
-    document.querySelector('.application').appendChild(fsb);
+    browseView().appendChild(fsb);   // (moves with the page)
   }
   // Material's Now Playing over the browse area: a computer's expanded Now Playing or its track information.
   // While either shows, the page steps aside; it is back as it was when they close. (A phone's are pages of their own:
@@ -112,33 +126,61 @@
     return q ? Math.min(innerWidth, q.getBoundingClientRect().left || innerWidth - q.offsetWidth) : innerWidth;
   }
   var follow = new ResizeObserver(place);
+  var rest = new MutationObserver(place);   // Material's pages start to move, or have come to rest: placed again
+  function slides() { return typeof window.pageSlideBrowse === 'function' && store.state.animations !== false; }
+
+  // The copy Material makes of a page that leaves (pageSlideCopy, its scroll put back by pageSlideScroll): with ours scrolled as
+  // it was, which Material can't see. A copy without ours (a browser that can't clone it): Material's own page shows, as it slides.
+  function copyScroll() {
+    var make = window.pageSlideCopy, scroll = window.pageSlideScroll;
+    if (typeof make !== 'function' || typeof scroll !== 'function') { return; }
+    var parts = function (root) { return root ? [].slice.call(root.querySelectorAll('.qb, .scroller, .rlist, .rside, .rtext')) : []; };
+    var ours = function (page) { var h = page.querySelector('.qzp'); return h && h.shadowRoot; };
+    window.pageSlideCopy = function (page) {
+      var copy = make.apply(this, arguments);
+      try { copy.qzp = parts(ours(page)).map(function (e) { return [e.scrollLeft, e.scrollTop]; }); } catch (e) { }
+      return copy;
+    };
+    window.pageSlideScroll = function (copy) {
+      scroll.apply(this, arguments);
+      try { parts(ours(copy)).forEach(function (e, i) { var p = copy.qzp[i]; if (p && (p[0] || p[1])) { e.scrollLeft = p[0]; e.scrollTop = p[1]; } }); } catch (e) { }
+    };
+  }
 
   // start: the step the page opens on (a Home shelf's tile: its album); Discover by default.
   function openPage(item, start) {
     if (host) { closePage(); }
     opened = item;
-    away = false;
+    // Material slides its next page in (6.6): the page shows when Material shows the step (followMaterial), not over the one before
+    away = slides();
     styled = false;
     host = document.createElement('div');
     host.className = 'qzp';
     host.style.cssText = 'position:fixed; z-index:2; display:none;';
-    var sr = host.attachShadow({ mode: 'open' });
-    var link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = CSS_URL;
-    link.addEventListener('load', function () { styled = true; place(); });
-    link.addEventListener('error', function () { styled = true; place(); });
-    sr.appendChild(link);
+    var sr = host.attachShadow({ mode: 'open', clonable: true });   // (clonable: Material slides a copy of the page it leaves)
+    if (CSS) {
+      var css = document.createElement('style');
+      css.textContent = CSS;
+      sr.appendChild(css);
+      styled = true;
+    } else {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = CSS_URL;
+      link.addEventListener('load', function () { styled = true; place(); });
+      link.addEventListener('error', function () { styled = true; place(); });
+      sr.appendChild(link);
+    }
     R = document.createElement('div');
     R.className = 'qroot';
     sr.appendChild(R);
     build(start ? { title: 'Qobuz Browser' } : item);   // a shelf's tile: the page is still Qobuz Browser's
-    // inside Material's app element, which carries its theme (colours, Roboto); first in it, so what Material draws above
-    // its browse view at the page's level is above the page too: its loading sign, its floating search button (desktop)
-    var app = document.querySelector('.application');
-    app.insertBefore(host, app.firstChild);
+    // inside Material's browse view, which moves, and carries Material's theme (colours, Roboto); first in it, so what Material
+    // draws at the page's level is above the page: its loading sign, its floating search button (desktop)
+    browseView().insertBefore(host, browseView().firstChild);
     browseArea().forEach(function (e) { follow.observe(e); });
     follow.observe(host);
+    [[browseView().parentNode, 'class'], [document.documentElement, 'data-np-card']].forEach(function (x) { rest.observe(x[0], { attributes: true, attributeFilter: [x[1]] }); });
     addEventListener('resize', place);
     readSettings();
     reset();
@@ -157,6 +199,7 @@
     var back = R && R.querySelector('.qback');
     if (back && back.longpress) { LONGPRESS.unbind(back); }
     follow.disconnect();
+    rest.disconnect();
     removeEventListener('resize', place);
     host.remove();
     host = null;
@@ -188,6 +231,14 @@
     }
   }
   function shown() { return !!host && !away && host.style.display !== 'none'; }
+  // A finger on a row of covers, a tile or a heading scrolls that row, or nothing: Material (6.6), whose pages follow the finger,
+  // can't see into the page. But one from the left edge, where the row is at its start, goes back.
+  function ownTouch(e) {
+    if (typeof window.npCardDrop !== 'function' || store.state.desktopLayout) { return; }
+    var at = e.target.closest('.scroller, .gi, .ghdr'), row = at && at.closest('.scroller'), t = e.touches && e.touches[0];
+    if (!at || !t || (t.clientX <= 50 && !(row && row.scrollLeft > 0))) { return; }
+    window.npCardDrop();
+  }
   // Material's grey card on the item Material is loading (its fetchingItem), as on its own lists.
   // Material greys by id within its one list; the page's rows come from several reads whose ids repeat (Discover's rows
   // each number theirs from 0), so the row greyed is the one Material is loading: the item its fetchItems took (a step's
@@ -217,6 +268,7 @@
       return false;
     }
     view = v;
+    fetch(CSS_URL).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { CSS = t; }, function () { });
     LONGPRESS = Vue.options.directives.longpress;
     var fetchItems = v.fetchItems, goBack = v.goBack, itemAction = v.itemAction;
     // Material's Show image on a row of the page's own reads: the page's gallery (see gallery()); its search-within key: the
@@ -285,6 +337,7 @@
     // and reads no step before it, so it is wrapped once there.
     (function wrapParse() {
       if (typeof window.parseBrowseResp !== 'function') { setTimeout(wrapParse, 200); return; }
+      copyScroll();   // (page-slide.js comes with it)
       var parse = window.parseBrowseResp;
       window.parseBrowseResp = function (data, parent, options, cacheKey) {
         var rec = null, rows = null;
@@ -1006,6 +1059,8 @@
   function pic(src, icon, lazy) {
     return src ? '<img alt=""' + (lazy ? ' loading="lazy"' : '') + ' src="' + esc(src) + '" onerror="this.src=DEFAULT_COVER">' : '<span class="ph mi">' + icon + '</span>';
   }
+  // A picture shown large, at its full size: Material's rows have theirs in a list's size (since 6.6)
+  function bigPic(src) { return src && typeof changeImageSizing === 'function' ? changeImageSizing(src) || src : src; }
   // The Hi-Res badge.
   function badge(it) { return it.hires ? '<span class="hires">' + esc(T.PLUGIN_QOBUZ_HIRES) + '</span>' : ''; }
   // An item as one of Material's list rows: its cover small, the title and subtitle, the hover buttons (a mouse), the ⋮.
@@ -1577,7 +1632,7 @@
     return '<img class="blur" src="' + esc(img) + '" alt="" aria-hidden="true">' + (by ? pic(img, 'person').replace('<img ', '<img title="' + esc(by) + '" ') : pic(img, 'person'));
   }
   function artistHtml() {
-    var A = ART, m = A.m, it = A.it, img = A.label ? A.label.image : m.image || it.big || it.image, by = '';
+    var A = ART, m = A.m, it = A.it, img = A.label ? A.label.image : bigPic(m.image || it.big || it.image), by = '';
     var info = A.label ? A.label.text && tr('About this label') : m.rows[T.PLUGIN_QOBUZ_BIOGRAPHY] && T.PLUGIN_QOBUZ_BIOGRAPHY;
     if (!img && A.photo) { img = A.photo.url; by = A.photo.by; }
     if (!img && !A.label && A.photo === undefined) { findPhoto(A); }
@@ -1753,7 +1808,7 @@
     return '<div class="rel">' +
       '<div class="rside">' +
         // whole, over a blurred copy of itself where the side is wider than it (sizeRel), as an artist's photo
-        '<div class="rcov photo">' + (it.big || it.image ? '<img class="blur" src="' + esc(it.big || it.image) + '" alt="" aria-hidden="true">' : '') + pic(it.big || it.image, 'album') + badge(it) + (hasInfo(a) ? infoBtn(tr('Review')) : '') + '</div>' +
+        '<div class="rcov photo">' + (it.big || it.image ? '<img class="blur" src="' + esc(bigPic(it.big || it.image)) + '" alt="" aria-hidden="true">' : '') + pic(bigPic(it.big || it.image), 'album') + badge(it) + (hasInfo(a) ? infoBtn(tr('Review')) : '') + '</div>' +
         '<div class="rbar">' + (can ? playPills('rp', it.addr && it.addr.mat) : '') + '</div>' +
         '<div class="rinfo">' +
           titleHtml(it) +
@@ -2324,6 +2379,7 @@
       if (e.key === 'Enter' && e.target.matches('.within input')) { e.target.blur(); closeWithin(true); }
     });
     R.querySelector('.qb').addEventListener('scroll', closeChooser, { passive: true });
+    R.addEventListener('touchstart', function (e) { try { ownTouch(e); } catch (x) { } }, { passive: true });
     // A phone's swipe on a tile, its row or a heading changes no page (Material's touchStart and swipe, which can't see into the page)
     R.addEventListener('touchend', function (e) { if (!store.state.desktopLayout && e.target.closest('.gi, .scroller, .ghdr')) { view.$root.touch = undefined; } });
   }

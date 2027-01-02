@@ -4,6 +4,18 @@ All notable changes to **Qobuz Browser** are listed here.
 Versions up to 0.1.24 are by CrystalGipsy. Those from 0.1.24.1 on are by hsmeets: the first three numbers are the version by
 CrystalGipsy they are based on.
 
+## 0.1.24.27 — 2027-01-02
+
+Ready for Material 6.6.
+
+### Improvements
+- The page sits inside Material's own, so it moves along with Material 6.6: as pages slide, as Now Playing opens over it, and under your finger on a phone.
+
+### Fixes
+- In Material 6.6, album, artist and label pages opened off to one side until the window was resized, and so did the page after the Browse button. Thanks to CrystalGipsy, whose 0.1.57 showed the way.
+- In Material 6.6, album covers and artist photos are sharp again.
+- In Material 6.6 on a phone, a row of covers scrolls under your finger again.
+
 ## 0.1.24.26 — 2026-12-30
 
 ### Improvements
