@@ -1,8 +1,20 @@
 # Changelog
 
 All notable changes to **Qobuz Browser** are listed here.
-Versions up to 0.1.24 are by CrystalGipsy. Those from 0.1.24.1 on are by hsmeets: the first three numbers are the version by
+Versions with three numbers are by CrystalGipsy. Those with four are by hsmeets: the first three numbers are the version by
 CrystalGipsy they are based on.
+
+## 0.1.59.1 — 2027-01-02
+
+CrystalGipsy's version 0.1.59, with everything this version adds.
+
+### Improvements
+- The page is a part of Material's own, as CrystalGipsy has built it since 0.1.57: under Material's own top bar, filling its list, and moving with it. What 0.1.24.27 did for Material 6.6 is no longer needed.
+- Search and Search within open across the top bar. A list's count is under its name.
+- Qobuz favourites are also in the ⋮ at the top right of an album or an artist.
+- Credits can be shown as tiles or as a list.
+- A biography shows at its full length and scrolls with Similar Artists.
+- The rest is as it was here: the album and artist pages, composers, labels with your own images and texts, the settings and the Dutch texts.
 
 ## 0.1.24.27 — 2027-01-02
 
@@ -161,6 +173,53 @@ By hsmeets, based on 0.1.24 by CrystalGipsy.
 
 ### Improvements
 - Qobuz Browser's rows on Material's Home follow the genres picked in the genre filter. The last choice counts for the whole server. After updating, open the genre filter and tap OK once.
+
+## 0.1.59 — 2027-01-01
+
+A biography you can read at full length, and a search field that opens empty.
+
+### Improvements
+- On a computer, or a tablet on its side, an artist's biography shows in full and scrolls with Similar Artists. It no longer sits in a small box of its own.
+- The Qobuz search field is empty each time you open it, with your recent searches under it.
+
+### Fixes
+- The play buttons on a list's rows change colour as soon as you switch between a dark and a light theme.
+
+## 0.1.57 — 2027-01-01
+
+The page now sits inside Material's own, works with Material 6.6.0, and uses Material's top bar.
+
+### Improvements
+- Works with Material 6.6.0, its moving pages included. Material 6.5.1 and later still work.
+- The top bar is Material's own: its Back, Home and list of steps, with a list's count under its name.
+- Search and Search within open across the top bar, as Material's own search does.
+- With several genres picked, the genre button stays short. Point at it with a mouse to see them all.
+- A swipe on any cover changes no page on a tablet too, as in Material.
+
+### Fixes
+- In Material 6.6.0, pages no longer open off to one side.
+- In Material 6.6.0, album covers, artist photos and playlist pictures are sharp again.
+- In Material 6.6.0 on a phone, a row of covers scrolls under your finger again.
+- The genre button no longer runs over the tabs when several genres are picked.
+
+## 0.1.35 — 2026-12-31
+
+A tidier album and artist page, one picture size throughout, and Qobuz favourites in the ⋮ at the top.
+
+### Improvements
+- An album's artists, label, credits and booklet are buttons under its cover, and its details take two lines. Ten artists show at most; More lists them all.
+- Every album and artist has the same size of picture in a window.
+- An artist's Latest release always sits under the photo and fits the room there. The name and counts that stood there are gone: the name is at the top of the page.
+- Add to or Remove from Qobuz favourites is the last choice in the ⋮ at the top right of an artist or album. For an artist it was beside the name under the photo.
+- Credits can be shown as tiles or a list, and remembers your choice.
+- Every ⋮ and the buttons at the top stand where Material puts its own.
+- A swipe on a row's heading does what it does in Material again. A swipe on a row of covers still changes no page, now on a tablet too.
+
+### Fixes
+- In a wide window the first track no longer slides under the title bar. Thanks to HuibSmeets for the report.
+- Album and artist pages no longer show two scroll bars. In a low window the page scrolls as one.
+- An album's list of Qobuz Goodies opens inside the window.
+- A long biography no longer squeezes its heading.
 
 ## 0.1.24 — 2026-12-28
 

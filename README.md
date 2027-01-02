@@ -4,7 +4,7 @@ A more modern Material interface for the Qobuz streaming service plugin.
 
 **The Qobuz plugin is needed for it to work.** Qobuz Browser is a UI interface to it only: the Qobuz plugin does the signing in, the browsing and the playing.
 
-This is a version by **hsmeets**, based on [the original by CrystalGipsy](https://github.com/SimonArnold002/LMS-Qobuz-Browser), version 0.1.24. The idea, the design and most of the work are theirs. Please don't report problems with this version to them.
+This is a version by **hsmeets**, based on [the original by CrystalGipsy](https://github.com/SimonArnold002/LMS-Qobuz-Browser), version 0.1.59. The idea, the design and most of the work are theirs. Please don't report problems with this version to them.
 
 ## Features
 

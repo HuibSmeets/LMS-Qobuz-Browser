@@ -210,33 +210,19 @@ test('a photo from the Music and Artist Information plugin', () => {
   assert.deepEqual(bestPhoto([p('imageproxy/mai/artist/Bach/image.png')]), { url: '/imageproxy/mai/artist/Bach/image.png', by: '' }, 'one of LMS itself');
 });
 
-test('where things are while Material moves its pages', () => {
-  const page = { offsetLeft: 0, offsetTop: -48, offsetParent: null }, list = { offsetLeft: 10, offsetTop: 96, offsetWidth: 900, offsetHeight: 400, offsetParent: page };
-  const { layoutRect } = load(['layoutRect']);
-  assert.deepEqual(layoutRect(list), { left: 10, top: 48, width: 900, height: 400, bottom: 448 });
-  const moves = (sliding, card) => load(['moving', 'browseView'], { document: {
-    getElementById: () => ({ parentNode: { classList: { contains: () => sliding } } }), documentElement: { hasAttribute: () => card } } }).moving();
-  assert.deepEqual([moves(true, false), moves(false, true), moves(false, false)], [true, true, false]);
-});
-
-test('a finger on a row of covers', () => {
-  const drops = (at, x, scrollLeft, desktop, window_) => {
-    let n = 0;
-    const row = { scrollLeft }, tile = { closest: () => row }, window = window_ || { npCardDrop: () => { n++; } };
-    load(['ownTouch'], { window, store: { state: { desktopLayout: desktop } } }).ownTouch({ target: { closest: () => (at ? tile : null) }, touches: [{ clientX: x }] });
-    return n;
-  };
-  assert.equal(drops(true, 200, 0), 1, 'scrolls the row');
-  assert.equal(drops(false, 200, 0), 0, 'elsewhere: moves the page');
-  assert.equal(drops(true, 20, 0), 0, 'from the edge: goes back');
-  assert.equal(drops(true, 20, 80), 1, 'from the edge, the row scrolled: the row');
-  assert.equal(drops(true, 200, 0, true), 0, 'a computer');
-  assert.equal(drops(true, 200, 0, false, {}), 0, 'Material before 6.6');
-});
-
-test('large pictures', () => {
-  const { bigPic } = load(['bigPic'], { changeImageSizing: (s) => s.replace('_300x300_f', '') });
+test('large pictures, and icons in the colour of the words', () => {
+  const { bigPic, maskSvg } = load(['bigPic', 'maskSvg'], { changeImageSizing: (s) => s && s.replace('_300x300_f', '') });
   assert.equal(bigPic('/a/image_300x300_f.jpg'), '/a/image.jpg');
-  assert.equal(bigPic(''), '');
-  assert.equal(bigPic(undefined), undefined);
+  assert(!bigPic('') && !bigPic(undefined));
+  assert.match(maskSvg('composer'), /class="svgi".*url\(\/material\/svg\/composer\?c=000\)/);
+});
+
+test("how many a list has, under its name in Material's bar", () => {
+  const S = { list: {} }, CUR = { d: { count: 187 } }, env = { S, CUR, LAB_STEP: 200, i18n: (x) => x, i18np: (one, more, n) => (n === 1 ? one : more.replace('%1', n)) };
+  const count = () => load(['labMore', 'listCount'], env).listCount();
+  assert.equal(count(), '187 Items');
+  S.list = { batch: 'x', pages: 1, total: 900 };
+  assert.equal(count(), '187+ Items', 'more comes');
+  CUR.d.count = 0;
+  assert.equal(count(), 'Empty');
 });

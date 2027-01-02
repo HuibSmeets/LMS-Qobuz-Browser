@@ -1,8 +1,9 @@
-// Qobuz Browser: the Qobuz page inside Material (registered by Plugin.pm with Material 6.5.1's registerPluginJS; runs in
-// Material's own window). A tap on Qobuz Browser (Apps, My Music, a pin) opens this page over Material's browse view;
-// a tap on Qobuz itself still opens the Qobuz plugin's own menu. The page is a layout: every tile and row is the
-// plugin's row as Material parses it, and every tap, play and item menu on it is Material's own (its click, itemAction and
-// itemMenu). Every step of the page (a list, an album, an artist, a search, Credits) is one of Material's
+// Qobuz Browser: the Qobuz page inside Material, which loads this file and its look (page.css) for Plugin.pm (Material 6.5.1's
+// registerPluginJS and registerPluginCSS). A tap on Qobuz Browser (Apps, My Music, a pin) opens the page in Material's browse page;
+// a tap on Qobuz itself still opens the Qobuz plugin's own menu. The page is a layout, in the box of Material's list and over
+// that list; the toolbar above it, its Back and Home, its loading sign, scroll bars and page moves are Material's own. Every tile
+// and row is the plugin's row as Material parses it, and every tap, play and item menu on it is Material's own (its click,
+// itemAction and itemMenu). Every step of the page (a list, an album, an artist, a search, Credits) is one of Material's
 // own: Material reads it (its click on the row, its entry on the plugin's New search row, or its fetchItems for a step
 // with no row), keeps it in its history, and its Back, Esc and phone back restore it with no read (except the step a typed
 // search was made from: Material re-reads that one, as in Qobuz's own menu); the page draws the step from Material's read
@@ -12,43 +13,36 @@
 // Every list is the Qobuz plugin's own menu (its XMLBrowser feed, as Material reads it), found by the server's own words for its
 // rows (getstring), so any language works; Discover's four lists under All genres are its Material Home rows. Lists in chosen
 // genres and the favourites come from the Qobuz plugin through ours (HomeExtras.pm, Plugin.pm). The page's
-// own: its layout, the sort, the genre filter and the playlists category (each changes the step on view), the ⓘ review or
-// biography. The page is drawn in a shadow root, so Material's styles and ours never meet; Material's colours and fonts
-// reach it through its CSS variables; Material's own menus, loading sign and floating search button show over it.
+// own: its layout, its search fields and menus, the sort, the genre filter and the playlists category (each changes the step on
+// view), the ⓘ review or biography.
 (function () {
   'use strict';
 
   // ------------------------------------------------------------------ Material's frame
-  // The page's styles: page.css beside this file (the same version), loaded into the page's shadow root.
-  var CSS_URL = (function () {
-    var s = document.currentScript && document.currentScript.src;
-    return s && /page\.js(\?|$)/.test(s) ? s.replace(/page\.js(?=\?|$)/, 'page.css') : '/plugins/QobuzBrowser/html/page/page.css';
-  })();
-
   var view = null;      // Material's browse view
-  var host = null;      // the page's element (its shadow root holds the page)
-  var R = null;         // the page's root, in the shadow root
-  var opened = null;    // the item Material opened Qobuz Browser's menu for, while the page belongs to it
-  var away = false;     // Material shows another of its pages over the menu (an artist, a playlist): the page waits
-  var styled = false;   // its CSS is in
-  var CSS = '';         // its CSS, read as Material starts: in the page itself, so a copy Material makes of it has it too
-  var LONGPRESS = null; // Material's long-press directive (lib/longpress.js), for the page's back arrow as on Material's
+  var BOX = null;       // the box of Material's list (its search button is in it too, and lies over the page)
+  var R = null;         // the page, in that box
+  var BAR = null;       // its two search fields, in Material's toolbar
+  var MENU = null;      // its menu (a step's tools, a sort, a playlists category), beside Material's menus
 
   // Qobuz Browser's own menu (its app entry), not Qobuz's: Qobuz keeps its own menu.
   function isPageTop(command) {
     return !!command && Array.isArray(command.command) && command.command[0] === 'qobuzbrowser' && command.command[1] === 'items' &&
       !(command.params || []).some(function (p) { return /^(item_id|search):/.test(p); });
   }
-  // A Home shelf's album: the page opens on it, over Home; Back closes it with Material's own album view under it.
+  // A Home shelf's album: the page opens on it, over Home; Back closes it.
+  // Returns the step's item: a copy of the tile (stepItem), or what was tapped if it is no tile of our shelves.
   function openShelf(command, item) {
-    var i = shelfTile(command);
-    if (i < 0) { return; }
+    var i = shelfTile(command), m = Object.assign({}, item);
+    if (i < 0) { return item; }
+    SRC.set(m, item);
     // the tile as Material listed it (its row's text and picture; its address, Material's command), made a tile when drawn
     var row = { text: (item.title || '') + (item.subtitle ? '\n' + item.subtitle : ''), icon: item.image, params: { item_id: String(i) },
       presetParams: item.presetParams, _tag: command.command[0], _mat: item, _ix: 0 };
     // the genres its shelf was read in (HomeExtras.pm), for the page's own reads of it: its place is one in that list
     var g = command.params.filter(function (p) { return /^genres:/.test(p); })[0];
-    openPage(item, { page: 'release', rel: { it: null, row: row, shelf: true }, genre: g ? g.slice(7) : '', own: true });
+    openPage(m, { page: 'release', rel: { it: null, row: row }, genre: g ? g.slice(7) : '', own: true });
+    return m;
   }
   // A tile of one of Qobuz Browser's Material Home shelves (HomeExtras.pm, tag QobuzBrowserExtras<list>): its position in
   // the shelf's list, or -1.
@@ -58,187 +52,48 @@
     return id ? Number(id.slice(8)) : -1;
   }
 
-  // The page's place: Material's browse area, its subtoolbar's top to its list's foot (on a phone both are fixed, outside
-  // #browse-view's own box), followed as they move (queue pinned, phone pages, window size). Hidden when Material hides them.
-  function browseArea() {
-    var v = document.getElementById('browse-view');
-    return [v.querySelector('.subtoolbar'), v.querySelector('.lms-list')];
-  }
-  // Material 6.6 moves its pages as they change (page-slide.js, page-zoom.js, nowplaying-card.js), and the page, in its browse
-  // view, with them. While it does, where things are on the screen says nothing: then their place in the layout, which no
-  // movement changes.
-  function moving() {
-    var p = browseView().parentNode;
-    return !!(p && p.classList.contains('page-slide')) || document.documentElement.hasAttribute('data-np-card');
-  }
-  function layoutRect(e) {
-    var x = 0, y = 0, w = e.offsetWidth, h = e.offsetHeight;
-    for (; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
-    return { left: x, top: y, width: w, height: h, bottom: y + h };
-  }
-  function browseView() { return document.getElementById('browse-view'); }
-  function place() {
-    if (!host) { return; }
-    var a = browseArea(), at = moving() ? layoutRect : function (e) { return e.getBoundingClientRect(); }, t = at(a[0]), l = at(a[1]);
-    var sized = !!(l.width && l.height);
-    host.style.left = l.left + 'px';
-    host.style.top = t.top + 'px';
-    host.style.width = l.width + 'px';
-    host.style.height = (l.bottom - t.top) + 'px';
-    var on = sized && styled && !away && !npShown();
-    host.style.display = on ? '' : 'none';
-    if (on) { layout(); } else { closeMenus(); }
-    searchBtn(on);
-  }
-  // Material's floating search button (its "Show search button" setting) over the page, as over its own views. In its
-  // desktop layout Material's own button is over the page (see openPage). A phone's lies inside Material's list, a layer of
-  // its own under the sub-toolbar the page covers, so no order shows it over the page: there the page puts a copy of
-  // Material's button (its element as Material draws it, styled by Material) in front, and a tap on it is a tap on Material's.
-  var fsb = null, fsbOf = '';
-  function searchBtn(on) {
-    var own = document.getElementById('browse-search-btn');
-    var want = on && !!own && !store.state.desktopLayout;
-    if (R) { R.classList.toggle('fsb', !!own); }   // (page.css: room for it under a wide album's tracks)
-    if (fsb && (!want || fsbOf !== own.outerHTML)) { fsb.remove(); fsb = null; }
-    if (!want || fsb) { return; }
-    fsbOf = own.outerHTML;
-    fsb = own.cloneNode(true);
-    fsb.removeAttribute('id');
-    fsb.addEventListener('click', function () {
-      var m = document.getElementById('browse-search-btn');
-      if (m) { m.click(); }
-    });
-    browseView().appendChild(fsb);   // (moves with the page)
-  }
-  // Material's Now Playing over the browse area: a computer's expanded Now Playing or its track information.
-  // While either shows, the page steps aside; it is back as it was when they close. (A phone's are pages of their own:
-  // the browse area is hidden then.)
-  function npShown() { return store.state.desktopLayout && (view.nowPlayingExpanded || view.maiShown); }
-  // Material's floating queue (a computer's, not pinned): over the page, as over its own browse view (the page is under
-  // its level). A pinned queue lies beside the browse area, which the page follows.
-  function floatingQueue() {
-    var st = store.state, q = document.getElementById('queue-view');
-    return q && st.desktopLayout && st.showQueue && !st.pinQueue ? q : null;
-  }
-  // The page's menus (placeList) keep left of it.
-  function rightEdge() {
-    var q = floatingQueue();
-    return q ? Math.min(innerWidth, q.getBoundingClientRect().left || innerWidth - q.offsetWidth) : innerWidth;
-  }
-  var follow = new ResizeObserver(place);
-  var rest = new MutationObserver(place);   // Material's pages start to move, or have come to rest: placed again
-  function slides() { return typeof window.pageSlideBrowse === 'function' && store.state.animations !== false; }
-
-  // The copy Material makes of a page that leaves (pageSlideCopy, its scroll put back by pageSlideScroll): with ours scrolled as
-  // it was, which Material can't see. A copy without ours (a browser that can't clone it): Material's own page shows, as it slides.
-  function copyScroll() {
-    var make = window.pageSlideCopy, scroll = window.pageSlideScroll;
-    if (typeof make !== 'function' || typeof scroll !== 'function') { return; }
-    var parts = function (root) { return root ? [].slice.call(root.querySelectorAll('.qb, .scroller, .rlist, .rside, .rtext')) : []; };
-    var ours = function (page) { var h = page.querySelector('.qzp'); return h && h.shadowRoot; };
-    window.pageSlideCopy = function (page) {
-      var copy = make.apply(this, arguments);
-      try { copy.qzp = parts(ours(page)).map(function (e) { return [e.scrollLeft, e.scrollTop]; }); } catch (e) { }
-      return copy;
-    };
-    window.pageSlideScroll = function (copy) {
-      scroll.apply(this, arguments);
-      try { parts(ours(copy)).forEach(function (e, i) { var p = copy.qzp[i]; if (p && (p[0] || p[1])) { e.scrollLeft = p[0]; e.scrollTop = p[1]; } }); } catch (e) { }
-    };
-  }
-
-  // start: the step the page opens on (a Home shelf's tile: its album); Discover by default.
+  // The page made for a step a tap opens; its reads start now, and it shows when Material shows the step (followMaterial).
+  // start: the step it opens on (a Home shelf's tile: its album, drawn from Material's read of it); Discover by default.
   function openPage(item, start) {
-    if (host) { closePage(); }
-    opened = item;
-    // Material slides its next page in (6.6): the page shows when Material shows the step (followMaterial), not over the one before
-    away = slides();
-    styled = false;
-    host = document.createElement('div');
-    host.className = 'qzp';
-    host.style.cssText = 'position:fixed; z-index:2; display:none;';
-    var sr = host.attachShadow({ mode: 'open', clonable: true });   // (clonable: Material slides a copy of the page it leaves)
-    if (CSS) {
-      var css = document.createElement('style');
-      css.textContent = CSS;
-      sr.appendChild(css);
-      styled = true;
-    } else {
-      var link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = CSS_URL;
-      link.addEventListener('load', function () { styled = true; place(); });
-      link.addEventListener('error', function () { styled = true; place(); });
-      sr.appendChild(link);
-    }
-    R = document.createElement('div');
-    R.className = 'qroot';
-    sr.appendChild(R);
-    build(start ? { title: 'Qobuz Browser' } : item);   // a shelf's tile: the page is still Qobuz Browser's
-    // inside Material's browse view, which moves, and carries Material's theme (colours, Roboto); first in it, so what Material
-    // draws at the page's level is above the page: its loading sign, its floating search button (desktop)
-    browseView().insertBefore(host, browseView().firstChild);
-    browseArea().forEach(function (e) { follow.observe(e); });
-    follow.observe(host);
-    [[browseView().parentNode, 'class'], [document.documentElement, 'data-np-card']].forEach(function (x) { rest.observe(x[0], { attributes: true, attributeFilter: [x[1]] }); });
-    addEventListener('resize', place);
-    readSettings();
+    closePage();
+    build();
     reset();
     if (start) { Object.assign(S, start); }
     REC.set(item, S);
-    place();
-    // a shelf's album is drawn from Material's read of it, when Material shows it (followMaterial)
-    if (start) { frame(S.page); R.querySelector('.qmain').innerHTML = loading(); } else { render(); }
+    if (!start) { render(); }
   }
 
   function closePage() {
-    opened = null;
-    if (!host) { return; }
-    // its menus leave Material's open menus, its back arrow Material's directive (its unbind, as Vue's on an element gone)
-    closeMenus();
-    var back = R && R.querySelector('.qback');
-    if (back && back.longpress) { LONGPRESS.unbind(back); }
+    if (!R) { return; }
+    closeMenus();   // its menus leave Material's open menus
     follow.disconnect();
-    rest.disconnect();
-    removeEventListener('resize', place);
-    host.remove();
-    host = null;
-    searchBtn(false);
-    R = null;
-    DRAWN = null;
+    [R, BAR, MENU].forEach(function (e) { e.remove(); });
+    R = BAR = MENU = DRAWN = null;
     OPEN = {};
+    matFrame();
   }
 
-  // Material showing the menu the page opened over: the page. Showing another page while that menu is in its history (an
-  // artist, a playlist opened from the page): the page waits, as it was. Anything else (Back out of it, Home, a search):
+  // Material shows one of the page's steps: the page shows it. It shows another of its pages, with a step of the page's in its
+  // history (a playlist opened from the page): the page waits, as it was. Anything else (Back out of it, Home, a search):
   // the page closes.
   function followMaterial(current) {
-    if (!host) { return; }
     var rec = REC.get(current);
-    if (rec) {
-      looks();
-      if (away) { away = false; closeMenus(); place(); }
-      if (rec !== DRAWN) { enter(rec); }
-      return;
-    }
-    var kept = (view.history || []).some(function (h) { return h && REC.has(h.current); });
-    if (kept) {
-      away = true;
+    if (!rec && !chain().length) { closePage(); return; }
+    if (!R) { if (!rec) { return; } build(); }   // the browser's Forward, to a step of a page closed since
+    if (R.hidden === !!rec) {
       closeMenus();
-      place();
-    } else {
-      closePage();
+      if (!rec) { S.top = scroller().scrollTop; }
+      R.hidden = BAR.hidden = !rec;
+      if (rec) { scroller().scrollTop = S.top; }   // as it was left
     }
+    matFrame();
+    if (rec && rec !== DRAWN) { enter(rec); } else if (rec) { bar(); }
   }
-  function shown() { return !!host && !away && host.style.display !== 'none'; }
-  // A finger on a row of covers, a tile or a heading scrolls that row, or nothing: Material (6.6), whose pages follow the finger,
-  // can't see into the page. But one from the left edge, where the row is at its start, goes back.
-  function ownTouch(e) {
-    if (typeof window.npCardDrop !== 'function' || store.state.desktopLayout) { return; }
-    var at = e.target.closest('.scroller, .gi, .ghdr'), row = at && at.closest('.scroller'), t = e.touches && e.touches[0];
-    if (!at || !t || (t.clientX <= 50 && !(row && row.scrollLeft > 0))) { return; }
-    window.npCardDrop();
-  }
+  function shown() { return !!R && !R.hidden; }
+  // The box of Material's list is what the page fills while it is on view (a phone's has its place already).
+  function matFrame() { BOX.toggleAttribute('data-qbox', shown()); }
+  // The page's size changes with the box it is in (the window, the queue pinned): laid out again.
+  var follow = new ResizeObserver(function () { layout(); });
   // Material's grey card on the item Material is loading (its fetchingItem), as on its own lists.
   // Material greys by id within its one list; the page's rows come from several reads whose ids repeat (Discover's rows
   // each number theirs from 0), so the row greyed is the one Material is loading: the item its fetchItems took (a step's
@@ -253,81 +108,82 @@
     R.querySelectorAll('.qmain [data-r]').forEach(function (e) { var a = itemAt(e); if (a && a.mat === row) { e.classList.add('lact'); } });
   }
 
-  // Material's browse view: its fetchItems opens a menu, its goBack goes back. Wrapped for Qobuz Browser's menu and for the
-  // page's own steps only; anything else passes as it is.
+  // Material's browse view: its fetchItems opens a menu. Wrapped for Qobuz Browser's menu and for the page's own steps only;
+  // anything else passes as it is.
   function hook() {
     var el = document.getElementById('browse-view'), v = el && el.__vue__;
-    if (!v || !el.querySelector('.subtoolbar') || !el.querySelector('.lms-list') || !document.querySelector('.application') ||
-        typeof v.fetchItems !== 'function' || typeof v.goBack !== 'function' || typeof v.$watch !== 'function' ||
-        typeof ResizeObserver !== 'function' || typeof HTMLElement.prototype.attachShadow !== 'function' ||
+    if (!v || !el.querySelector('.subtoolbar') || !el.querySelector('.lms-list') ||
+        typeof v.fetchItems !== 'function' || typeof v.$watch !== 'function' ||
+        typeof ResizeObserver !== 'function' ||
         typeof lmsCommand !== 'function' || typeof bus !== 'object' || typeof store !== 'object' ||
         typeof v.entry !== 'function' || typeof v.click !== 'function' || typeof v.itemAction !== 'function' || typeof v.itemMenu !== 'function' ||
-        typeof v.showMore !== 'function' || typeof v.calcSizes !== 'function' || typeof v.backBtnPressed !== 'function' || typeof v.allowShuffle !== 'function' ||
-        typeof store.commit !== 'function' || !(store.state.visibleMenus instanceof Set) ||
-        !(typeof Vue === 'function' && Vue.options && Vue.options.directives && Vue.options.directives.longpress)) {
+        typeof v.showMore !== 'function' || typeof v.calcSizes !== 'function' || typeof v.allowShuffle !== 'function' ||
+        typeof store.commit !== 'function' || !(store.state.visibleMenus instanceof Set)) {
       return false;
     }
     view = v;
-    fetch(CSS_URL).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { CSS = t; }, function () { });
-    LONGPRESS = Vue.options.directives.longpress;
-    var fetchItems = v.fetchItems, goBack = v.goBack, itemAction = v.itemAction;
-    // Material's Show image on a row of the page's own reads: the page's gallery (see gallery()); its search-within key: the
-    // page's (openWithin); anything else, Material's.
+    BOX = el.querySelector('#browse-list').parentNode;
+    var fetchItems = v.fetchItems, itemAction = v.itemAction;
+    // Material's Show image on a row of the page's own reads: the page's gallery (see gallery()); anything else, Material's.
     v.itemAction = function (act, item) {
       try {
         if (act === SHOW_IMAGE_ACTION && gallery(item)) { return; }
-        if (act === SEARCH_LIST_ACTION && shown()) { openWithin(); return; }
       } catch (e) { }
       return itemAction.apply(this, arguments);
     };
-    // Qobuz's favourites row in Material's menu (menuActs): sent as Material sends a tap on it (its doTextClick)
-    var customAction = v.itemCustomAction;
-    v.itemCustomAction = function (act) { return act.row ? v.doTextClick(act.row) : customAction.apply(this, arguments); };
+    // The page's own buttons and its favourites row are Material's custom actions (bar, menuActs): Material runs their script
+    window.QobuzBrowser = {
+      search: function () { if (!menuOpen()) { openSearch(true); } },   // (they leave the step be while a menu is open, as Material's do: browseHeaderAction)
+      more: function () { if (!menuOpen()) { openMore(); } },
+      favourite: function () { v.doTextClick(FAVROW); }
+    };
     v.fetchItems = function (command, item) {
+      var args = [].slice.call(arguments);
       try {
         // (a second tap while Material is still fetching is dropped by Material: no page for it either; a step of the
         // open page's own is never a new page)
         if (v.fetchingItem === undefined) {
-          FETCH = item;
-          if (!host || !REC.has(item)) {
-            if (isPageTop(command)) { openPage(item); } else { openShelf(command, item); }
+          if (!R || !REC.has(item)) {
+            if (isPageTop(command)) { openPage(item); } else { args[1] = openShelf(command, item); }
           }
+          FETCH = args[1];
         }
       } catch (e) { }
-      return fetchItems.apply(this, arguments);
+      return fetchItems.apply(this, args);
     };
     // A shelf's album with no type (one Qobuz won't stream yet) is a text row to Material: its tap comes here instead
     // (a step of the open page's own is never a new page, as above).
     var doTextClick = v.doTextClick;
     if (typeof doTextClick === 'function' && typeof v.buildCommand === 'function') {
       v.doTextClick = function (item) {
+        var args = [].slice.call(arguments);
         try {
           if (v.fetchingItem === undefined) {
-            FETCH = item;
-            if (!host || !REC.has(item)) { openShelf(v.buildCommand(item), item); }
+            if (!R || !REC.has(item)) { args[0] = openShelf(v.buildCommand(item), item); }
+            FETCH = args[0];
           }
         } catch (e) { }
-        return doTextClick.apply(this, arguments);
+        return doTextClick.apply(this, args);
       };
     }
-    // Material's Back (browseGoBack; Esc, a phone's back and the page's back arrow all come to it): a load first (it stops
-    // it); then its search within (searchActive 2: closed, and that is all): one of the page's fields open (Qobuz's
-    // search, search within) closes, and that is all; else Material's own Back. (A menu open: Material closes it first,
-    // handleEsc's closeMenu, and its back arrow leaves the step be, backBtnPressed.)
-    v.goBack = function () {
+    // Material's search within its list (searchActive, 2), closed by its Back (browseGoBack: its back arrow, Esc, a phone's back
+    // and a finger from the edge all come to it) or by its next step: the page's field closes with it (openField); opened by its
+    // key: the page's opens
+    v.$watch('searchActive', function (n) {
       try {
-        if (v.fetchingItem === undefined && shown() && closeField()) { return; }
+        if (!shown()) { return; }
+        if (n !== 2) { closeWithin(true); openSearch(false); } else if (!isOpen(qField()) && !isOpen(wField())) { openWithin(); }
       } catch (e) { }
-      return goBack.apply(this, arguments);
-    };
+    });
     // Material's Esc or a phone's back with a menu open (main.js handleEsc): each of its menus closes; the page's too
     bus.$on('closeMenu', function () { try { closeMenus(); } catch (e) { } });
-    // Material's Page Up and Page Down (browse-page.js, its 'keyboard' event and conditions): the page scrolled, as its list is
+    // Material's keys (browse-page.js, its 'keyboard' event and conditions) on the page while it is on view: search within (6.6.0
+    // asks for it only where its own toolbar has one), Page Up and Page Down
     bus.$on('keyboard', function (key, mod) {
-      if (store.state.openDialogs.length > 0 || menuOpen() || (!store.state.desktopLayout && store.state.page !== 'browse')) { return; }
-      if (mod || (key !== 'pageup' && key !== 'pagedown') || !shown()) { return; }
-      var b = scroller();
-      b.scrollBy(0, key === 'pageup' ? -b.clientHeight : b.clientHeight);
+      if (!shown() || store.state.openDialogs.length > 0 || menuOpen() || (!store.state.desktopLayout && store.state.page !== 'browse')) { return; }
+      if (mod === 'mod' && key === LMS_SEARCH_KEYBOARD) { openWithin(); }
+      if (!mod && key === 'pageup') { scroller().scrollBy(0, -1 * scroller().clientHeight); }
+      if (!mod && key === 'pagedown') { scroller().scrollBy(0, scroller().clientHeight); }
     });
     // Vuetify's click-outside for the page's menus (outside), on Material's app element as Vuetify puts it
     (document.querySelector('[data-app]') || document.body).addEventListener('click', function (e) { try { outside(e); } catch (x) { } }, true);
@@ -337,22 +193,27 @@
     // and reads no step before it, so it is wrapped once there.
     (function wrapParse() {
       if (typeof window.parseBrowseResp !== 'function') { setTimeout(wrapParse, 200); return; }
-      copyScroll();   // (page-slide.js comes with it)
       var parse = window.parseBrowseResp;
       window.parseBrowseResp = function (data, parent, options, cacheKey) {
         var rec = null, rows = null;
         try { if (parent && REC.has(parent) && data && data.result) { ownIds(data.result.item_loop); rec = REC.get(parent); rows = JSON.parse(JSON.stringify(data.result.item_loop || [])); } } catch (e) { }
         // The favourites row answered: the favourites are read again (LMS's "Empty" row goes: Material would open it as a list)
         try { if (parent && parent.qfav) { delete data.result.item_loop; favsAgain(); } } catch (e) { }
+        // A step is read as the kind of item its row is, and shown as none: Material draws its plain toolbar for it, not its tall one
+        if (rec && SRC.has(parent)) { parent.stdItem = SRC.get(parent).stdItem; }
         var resp = parse.call(this, data, parent, rec ? parseOpts() : options, cacheKey);
-        try { if (rec) { got(rec, data, rows, resp); if (rec === S && rec.next) { changed(rec); } } } catch (e) { }
+        if (rec && SRC.has(parent)) { parent.stdItem = parent.altStdItem = undefined; }
+        if (rec && rec.page === 'credits') { resp.canUseGrid = true; }   // rows without pictures: Material would give them no Toggle view
+        // (the step on view read again: Material puts its own words in the toolbar)
+        try { if (rec) { got(rec, data, rows, resp); if (rec === S) { if (rec.next) { changed(rec); } else { v.$nextTick(bar); } } } } catch (e) { }
         return resp;
       };
     })();
-    // Material's name for a list's grid or list setting: the favourites' lists keep Qobuz's
+    // Material's name for a list's grid or list setting: Credits its own, the favourites' lists Qobuz's
     var gridCmd = window.gridCommand;
     window.gridCommand = function () {
-      var c = gridCmd.apply(this, arguments);
+      var c = gridCmd.apply(this, arguments), rec = REC.get(view.current);
+      if (c && c.command && rec && rec.page === 'credits') { return { command: ['qobuzbrowser-credits'] }; }
       return c && c.command && c.command[0] === 'qobuzbrowser' && !isPageTop(c) ? { command: ['qobuz'] } : c;
     };
     // Material's item menu on one of the page's items (its ⋮, a right click, a track's tap): the item on
@@ -373,12 +234,10 @@
     v.$watch('fetchingItem', function (f) {
       try { grey(); if (f === undefined) { followMaterial(v.current); } } catch (e) { }
     });
-    v.$root.$watch(function () {
-      var st = store.state;
-      // read always, so Vue tracks them; the last four: Material's floating search button as Material draws it
-      return [npShown(), st.desktopLayout, st.showQueue, st.pinQueue, v.browseSearch, v.searchActive, v.darkSearchIcon, st.keyboardControl].join('|');
-    }, function () {
-      v.$nextTick(function () { try { place(); } catch (e) { } });   // after Material has drawn its button
+    // Material's theme changed between dark and light: the page's svg icons in the new one's colour, as Material's own
+    v.$watch('darkUi', function () {
+      document.querySelectorAll('.qroot .svg-list-img, .qtools .svg-list-img').forEach(function (e) { e.outerHTML = svg(e.dataset.svg); });
+      document.querySelectorAll('.qroot .lbtns [data-svg]').forEach(function (e) { e.src = view.$options.filters.svgIcon(e.dataset.svg, view.darkUi, false); });
     });
     return true;
   }
@@ -411,9 +270,10 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function mi(name) { return '<span class="mi">' + name + '</span>'; }
-  function touch() { return document.body.classList.contains('msk-is-touch'); }
-  function dark() { return store.state.darkUi !== false; }
+  function mi(name) { return '<i class="material-icons">' + name + '</i>'; }
+  // One of Material's svg icons, in its colour for the theme (its svgIcon), with its class for one in a list
+  function svg(name) { return '<img class="svg-list-img" data-svg="' + name + '" alt="" src="' + view.$options.filters.svgIcon(name, view.darkUi) + '">'; }
+  function maskSvg(name) { var u = 'url(/material/svg/' + name + '?c=000)'; return '<span class="svgi" style="-webkit-mask-image: ' + u + '; mask-image: ' + u + '"></span>'; }
   function failed(e) { logAndShowError(e); }
 
   // ------------------------------------------------------------------ the plugin's menus
@@ -771,6 +631,14 @@
     if (view.menu.show) { view.menu.show = false; return true; }
     return menuOpen();
   }
+  // Qobuz's favourites row for an album or an artist, read now (Add or Remove, as Qobuz has it); null: none, or not read
+  function readFav(it) {
+    return (it.kind === 'album' ? album(it.addr, true) : artistMenu(it.addr, true)).then(function (a) { return a.fav; }, function () { return null; });
+  }
+  // That row for Material to run (its doTextClick): no nextWindow, the step stays; qfav: its answer is known by this (wrapParse)
+  function favRow(f) {
+    return Object.assign({}, f.addr.mat, { qfav: true, actions: { go: Object.assign({}, f.addr.mat.actions.go, { nextWindow: '' }) } });
+  }
   function itemMenu(addr, ev) {
     if (!addr || !addr.mat) { return; }
     // Material's ⋮ on the item its menu is open for (by id) closes it; another of the page's rows with that id (another
@@ -782,7 +650,7 @@
     // An album or an artist: Material's way for a menu it has to read (browseItemMenu: the open menu's own ⋮ closes it
     // first; a More menu is read, then shown, with no other check): Qobuz's favourites row is read, then Material's menu
     // opens with it in (Vuetify places a menu by its height as it opens, so an entry joining later would run off the screen)
-    (it.kind === 'album' ? album(it.addr, true) : artistMenu(it.addr, true)).then(function (a) { return a.fav; }, function () { return null; }).then(function (f) {
+    readFav(it).then(function (f) {
       FAV = { item: addr.mat, fav: f };
       view.itemMenu(addr.mat, addr.ix || 0, ev);
     });
@@ -805,14 +673,19 @@
     browseItemAction({ $store: view.$store, items: rows.map(function (x) { return Object.assign({}, x, { menu: undefined, stdItem: undefined }); }) }, SHOW_IMAGE_ACTION, item);
     return true;
   }
+  // A copy for the step: the row's own item is never a step's (Material's menu and plays act on it as they are)
+  function stepItem(addr, next) {
+    var m = Object.assign({}, addr.mat);
+    REC.set(m, stepRec(next));
+    SRC.set(m, addr.mat);
+    return m;
+  }
   // A tap: Material's click on the row. next: the page's step it opens (an album, an artist, a list, a search, Credits);
   // none: Material's own (a playlist's page, a track's menu or its play on a second tap). The tapped item greys until
   // Material shows the step, or its load ends (followMaterial). (The page closed: no step of its own to open.)
   function tap(addr, next, ev) {
     if (!addr || !addr.mat || !R) { return; }
-    // a copy for the step: the row's own item is never a step's (Material's menu and plays act on it as they are)
-    var m = next ? Object.assign({}, addr.mat) : addr.mat;
-    if (next) { REC.set(m, stepRec(next)); SRC.set(m, addr.mat); }
+    var m = next ? stepItem(addr, next) : addr.mat;
     // a heading row (an artist's "Albums (13)"): Material's click leaves it to its More (showMore), which opens it
     if (m.header && m.slimbrowse && m.actions) { view.showMore(m); } else { view.click(m, addr.ix || 0, ev || {}); }
   }
@@ -826,9 +699,9 @@
     CATS = []; CAT = 0;
   }
   function body() { return R.querySelector('.qb'); }
-  // What scrolls the lists on view: on a wide album or artist, its own list (a biography: its text); else the page.
+  // What scrolls the lists on view: on a wide album or artist, its own list; else the page.
   function scroller() {
-    var l = R.querySelector('.qmain .rlist.bio .rtext') || R.querySelector('.qmain .rlist');
+    var l = R.querySelector('.qmain .rlist');
     return l && l.scrollHeight > l.clientHeight + 1 ? l : body();
   }
   // A step's record: the step on view's (its tab, its genre, its sort, its playlists category), what the step opens, no
@@ -858,55 +731,49 @@
   }
 
   // ------------------------------------------------------------------ the page
-  function build(item) {
-    TITLE = item && item.title || 'Qobuz';
-    R.innerHTML =
-      '<div class="qtop"><button class="ib qback" type="button" aria-label="' + esc(tr('Go back')) + '" title="' + esc(tr('Go back')) + '">' +
-        '<span class="mi' + (IS_APPLE ? ' apple-back' : '') + '">' + BACK_ARROW + '</span></button>' +
-        '<button class="ib qhome" type="button" hidden aria-label="' + esc(tr('Go home')) + '" title="' + esc(tr('Go home')) + '">' + mi('home') + '</button>' +
-        '<span class="qtt"></span>' +
-        // Qobuz's search on every step, at the top row's end: its icon (a tap opens the field)
-        '<div class="qsearch"><button class="ib qsopen" type="button" aria-label="' + esc(tr('Search Qobuz')) + '" title="' + esc(tr('Search Qobuz')) + '">' + mi('search') + '</button>' +
-          '<label class="qfield">' + mi('search') + '<input type="search" enterkeyhint="search" placeholder="' + esc(tr('Search Qobuz')) + '" aria-label="' + esc(tr('Search Qobuz')) + '">' +
-          '<button class="ib clr" type="button" aria-label="' + esc(tr('Clear')) + '" hidden>' + mi('close') + '</button></label>' +
-          '<div class="qrecent" hidden></div></div><div class="qxt"></div></div>' +
-      '<div class="qb">' +
-        '<header class="qhead"><span class="qlogo"><img alt=""><span class="wm">qobuz</span></span></header>' +
-        '<div class="qbar">' +
-          '<div class="qfilter"><button class="pick gpick" type="button" aria-haspopup="dialog" aria-label="' + esc(tr('Genre')) + '">' +
-            '<span class="mi gi0">filter_list</span><span class="pt"></span><span class="mi">arrow_drop_down</span></button></div>' +
-          '<nav class="qtabs" role="tablist">' +
-            '<button class="qtab" role="tab" type="button" data-tab="discover">' + esc(tr('Discover')) + '</button>' +
-            '<button class="qtab" role="tab" type="button" data-tab="mystuff">' + esc(tr('My Stuff')) + '</button></nav>' +
-        '</div>' +
-        '<main class="qmain"></main>' +
+  // A part of the page, put in its place.
+  function make(cls, into, html) {
+    var e = document.createElement('div');
+    e.className = cls;
+    e.innerHTML = html;
+    into.appendChild(e);
+    return e;
+  }
+  // A search field in Material's toolbar: its icon, its words, its ✕.
+  function field(cls, icon, name) {
+    return '<label class="qfield ' + cls + '" hidden>' + icon + '<input type="search" enterkeyhint="search" placeholder="' + esc(name) + '" aria-label="' + esc(name) + '">' +
+      '<button class="ib clr" type="button" aria-label="' + esc(tr('Clear')) + '">' + mi('close') + '</button></label>';
+  }
+  function build() {
+    R = make('qroot', BOX,
+      '<div class="qrecent" hidden></div>' +
+      '<header class="qhead"><span class="qlogo">' + svg('qobuz') + '<span class="wm">qobuz</span></span></header>' +
+      '<div class="qbar">' +
+        '<div class="qfilter"><button class="pick gpick" type="button" aria-haspopup="dialog" aria-label="' + esc(tr('Genre')) + '">' +
+          mi('filter_list') + '<span class="pt"></span>' + mi('arrow_drop_down') + '</button></div>' +
+        '<nav class="qtabs" role="tablist">' +
+          '<button class="qtab" role="tab" type="button" data-tab="discover">' + esc(tr('Discover')) + '</button>' +
+          '<button class="qtab" role="tab" type="button" data-tab="mystuff">' + esc(tr('My Stuff')) + '</button></nav>' +
       '</div>' +
-      '<div class="qmenu" role="listbox" hidden></div>';
+      '<div class="qb grid-scroll"><main class="qmain"></main></div>');
+    var toolbar = document.querySelector('#browse-view .subtoolbar');
+    BAR = make('qtools', toolbar, field('qsearch', mi('search'), tr('Search Qobuz')) + field('within', svg('text-search'), tr('Search within')));
+    toolbar.prepend(BAR);   // first in it: page.css reaches Material's own field and buttons after it
+    MENU = make('qmenu', document.querySelector('[data-app]'), '');
+    MENU.setAttribute('role', 'listbox');
+    R.hidden = BAR.hidden = MENU.hidden = true;
     bind();
-    // Material's back button (browse-page.js): its long-press directive (v-longpress:stop) calling its backBtnPressed (a
-    // press: Back; held 500ms: Home; neither while a menu is open); on iOS a plain click, backBtnPressed(false)
-    var back = R.querySelector('.qback');
-    if (IS_IOS) { back.addEventListener('click', function () { view.backBtnPressed(false); }); }
-    else { LONGPRESS.bind(back, { value: view.backBtnPressed, arg: 'stop', expression: 'backBtnPressed' }, { context: view }); }
+    readSettings();
+    follow.observe(R);
   }
 
-  // The page's look follows Material's: its theme, touch, round covers; its widths (classes, as the page's own width).
-  function looks() {
-    R.classList.toggle('touch', touch());
-    R.classList.toggle('square', store.state.roundCovers === false);
-    homeBtn();
-    var c = getComputedStyle(host).getPropertyValue('--text-color').trim().replace('#', '') || (dark() ? 'edece7' : '333333');
-    var logo = R.querySelector('.qlogo img'), src = '/material/svg/qobuz?c=' + c;
-    if (logo.getAttribute('src') !== src) { logo.src = src; }
-  }
-  // Material's home button: on a page two or more deep, the page's own steps counted as Material's pages are.
-  function homeBtn() { R.querySelector('.qhome').hidden = !(view.homeButton && (view.history || []).length > 1); }
   var lastW = 0;
   function layout(drawing) {
-    if (!R) { return; }
-    looks();
-    var W = R.clientWidth, H = body().clientHeight;
+    var W = R ? R.clientWidth : 0, H = R ? R.clientHeight : 0;
+    if (!W) { return; }   // not shown
+    R.classList.toggle('square', store.state.roundCovers === false);   // Material's Round covers off
     R.classList.toggle('narrow', W < 720);
+    BAR.classList.toggle('narrow', W < 720);
     R.classList.toggle('mid', W >= 720 && W < 1100);
     R.classList.toggle('wide', W >= 600 && H > 0 && W / H >= 1.25);
     sizeTiles();
@@ -918,11 +785,21 @@
     }
   }
 
-  // The top row, every view, every screen: the title, Qobuz's search as its icon (a tap opens its field), then a step's
-  // tools (search within, sort, genre, view) in Material's ⋮, in the active colour while a search within or a genre is on.
+  // Material's toolbar for the step on view (Material keeps it with the step in its history): the step's name (the page's start:
+  // Material's name for it), under it a list's count (Material's); Qobuz's search; the step's tools in one ⋮.
+  function bar() {
+    if (!shown() || REC.get(view.current) !== S) { return; }
+    var start = (S.page === 'discover' || S.page === 'mystuff') && chain()[0] === S;
+    if (!start) { view.headerTitle = stepName(S) || view.headerTitle; }
+    if (S.page !== 'list') { view.headerSubTitle = undefined; } else if (CUR && S.list.batch) { view.headerSubTitle = listCount(); }   // (Material counts the first batch)
+    view.tbarActions = [];
+    view.currentActions = [{ title: tr('Search Qobuz'), icon: 'search', custom: true, script: 'QobuzBrowser.search()' }]
+      .concat(canSearch() || S.page === 'credits' ? [{ title: tr('More'), icon: 'more_vert', custom: true, script: 'QobuzBrowser.more()' }] : []);
+  }
+  function moreBtn() { return document.querySelector('#browse-view .browse-commands .toolbar-button:last-of-type'); }
+  // The ⋮ in the active colour while a search within or a genre is on.
   function markMore() {
-    var xm = R.querySelector('.qxt .xmore');
-    if (xm) { xm.classList.toggle('on', !!S.q || (!!S.genre && !R.querySelector('.qfilter').hidden)); }
+    BAR.classList.toggle('on', !!S.q || (!!S.genre && !R.querySelector('.qfilter').hidden));
   }
 
   // ---- tile sizes: Material's own (browse-page.js layoutGrid, its calcSizes called). A tile grows 5px at a time while the
@@ -977,7 +854,7 @@
       [PLAY_SHUFFLE_ACTION, 'shuffle', 'other-btn shuf', 'hover-shuffle', view.allowShuffle(m)],
       [PLAY_ACTION, 'play', 'main-btn', 'hover-play', !party && !kioskHides(PLAY_ACTION)]]
       .filter(function (b) { return b[4]; }).map(function (b) {
-        return '<img class="' + b[2] + '" data-act="' + b[1] + '" alt="" title="' + esc(ACTIONS[b[0]].title) + '" src="' + view.$options.filters.svgIcon(b[3], dark(), !list) + '">';
+        return '<img class="' + b[2] + '"' + (list ? ' data-svg="' + b[3] + '"' : '') + ' data-act="' + b[1] + '" alt="" title="' + esc(ACTIONS[b[0]].title) + '" src="' + view.$options.filters.svgIcon(b[3], view.darkUi, !list) + '">';
       }).join('');
   }
   // Material's play buttons for a step, its toolbar's (browse-page.js; browse-functions.js handleListResponse): none in
@@ -986,14 +863,14 @@
   function playPills(attr, m) {
     if (!m || queryParams.party) { return ''; }
     var d = ' data-' + attr + '="';
-    return (kioskHides(PLAY_ACTION) ? '' : '<button class="pill" type="button"' + d + 'play" title="' + esc(tr('Play now')) + '">' + mi('play_circle_outline') + '<span>' + esc(tr('Play')) + '</span></button>') +
-      (view.allowShuffle(m) ? '<button class="pill" type="button"' + d + 'shuffle" title="' + esc(tr('Play shuffled')) + '"><span class="svgi" data-svg="play-shuffle"></span><span>' + esc(tr('Shuffle')) + '</span></button>' : '') +
-      (kioskHides(ADD_ACTION) ? '' : '<button class="pill" type="button"' + d + 'add" title="' + esc(tr('Append to queue')) + '">' + mi('add_circle_outline') + '<span>' + esc(tr('Append')) + '</span></button>') +
-      '<button class="pill" type="button"' + d + 'insert" title="' + esc(tr('Play next')) + '"><span class="svgi" data-svg="playnext"></span><span>' + esc(tr('Next')) + '</span></button>';
+    return (kioskHides(PLAY_ACTION) ? '' : '<button class="qpill" type="button"' + d + 'play" title="' + esc(tr('Play now')) + '">' + mi('play_circle_outline') + '<span>' + esc(tr('Play')) + '</span></button>') +
+      (view.allowShuffle(m) ? '<button class="qpill" type="button"' + d + 'shuffle" title="' + esc(tr('Play shuffled')) + '">' + svg('play-shuffle') + '<span>' + esc(tr('Shuffle')) + '</span></button>' : '') +
+      (kioskHides(ADD_ACTION) ? '' : '<button class="qpill" type="button"' + d + 'add" title="' + esc(tr('Append to queue')) + '">' + mi('add_circle_outline') + '<span>' + esc(tr('Append')) + '</span></button>') +
+      '<button class="qpill" type="button"' + d + 'insert" title="' + esc(tr('Play next')) + '">' + svg('playnext') + '<span>' + esc(tr('Next')) + '</span></button>';
   }
   // Material's Show image on a tile with a picture (its grid tile's other hover button, at the cover's foot)
   function imageBtn(it) {
-    return it.image && hov(it.addr) ? '<span class="gbtns gimg"><img class="other-btn" data-act="image" alt="" title="' + esc(ACTIONS[SHOW_IMAGE_ACTION].title) + '" src="' + view.$options.filters.svgIcon('hover-expand', dark(), true) + '"></span>' : '';
+    return it.image && hov(it.addr) ? '<span class="gbtns gimg"><img class="other-btn" data-act="image" alt="" title="' + esc(ACTIONS[SHOW_IMAGE_ACTION].title) + '" src="' + view.$options.filters.svgIcon('hover-expand', view.darkUi, true) + '"></span>' : '';
   }
   // Material's custom actions in its menu on one of the page's items. Material's view holds one list, its read's (the
   // step's); the page's items come from several reads, so as the menu opens on one the list is that item's, by Material's
@@ -1002,7 +879,7 @@
   // it only as a row inside the album or the artist, so it is a custom action of the page's: the item's menu gets
   // Material's marker for them (after a divider, as Material adds it); the row is read before the menu opens (itemMenu)
   // and shown as Material shows it in the plugin's own menu (its words, Qobuz's Add or Remove, and its icon), and the
-  // action runs it (row: itemCustomAction).
+  // action's script runs it (QobuzBrowser.favourite).
   function hasFav(it) { return !!(it && it.addr && it.addr.mat) && (it.kind === 'album' || it.kind === 'round'); }
   function regOf(mat) { return REG.filter(function (x) { return x && x.addr && x.addr.mat === mat; })[0] || null; }
   function favMark(it) {
@@ -1017,7 +894,7 @@
   }
   // ACTS: the list Material's open menu shows; FAV: Qobuz's row for the item, read before Material opened the menu
   // (itemMenu)
-  var ACTS = null, FAV = null;
+  var ACTS = null, FAV = null, FAVROW = null;   // FAVROW: that row, for Material to run
   function menuActs(item) {
     if (ACTS) { if (view.itemCustomActions === ACTS.list) { view.itemCustomActions = ACTS.base; } ACTS = null; }
     if (!item || !R || !item.menu || item.menu.indexOf(CUSTOM_ACTIONS) < 0) { return; }
@@ -1025,12 +902,11 @@
     if (!it) { return; }
     // a copy: Material's own list for the category is never changed
     var my = ACTS = { base: view.itemCustomActions, list: matActs(it.addr.tag, it.kind === 'round' ? 'artist' : it.kind === 'track' ? 'track' : 'album', item).slice() };
-    // Qobuz favourites, in the list as the menu opens (its words and its row; no nextWindow: the step stays)
+    // Qobuz favourites, in the list as the menu opens (its words and its row)
     var f = hasFav(it) && FAV && FAV.item === item ? FAV.fav : null;
     if (f && f.addr) {
-      // (qfav: the answer to it is known by this, see wrapParse)
-      my.list.push({ title: f.title, icon: f.icon.icon, svg: f.icon.svg,
-        row: Object.assign({}, f.addr.mat, { qfav: true, actions: { go: Object.assign({}, f.addr.mat.actions.go, { nextWindow: '' }) } }) });
+      FAVROW = favRow(f);
+      my.list.push({ title: f.title, icon: f.icon.icon, svg: f.icon.svg, script: 'QobuzBrowser.favourite()' });
     }
     view.itemCustomActions = my.list;
   }
@@ -1048,19 +924,19 @@
   function menuBtn(it) {
     favMark(it);
     var a = it && (it.addr || it.credit);
-    return hasMenu(a && a.mat) ? '<button class="ib tmenu" type="button" aria-label="Menu"><span class="mi">more_vert</span></button>' : '';
+    return hasMenu(a && a.mat) ? '<button class="ib tmenu" type="button" aria-label="Menu">' + mi('more_vert') + '</button>' : '';
   }
   // A list row's play buttons (a mouse). long: as rowHtml's.
   function rowBtns(it, long) {
     return it.playable && hov(it.addr) ? '<span class="lbtns">' + hoverHtml(it.addr.mat, !long) + '</span>' : '';
   }
   var PH = { round: 'person', wide: 'queue_music', album: 'album', track: 'music_note' };
-  // A cover, or the icon of its kind where there is none.
-  function pic(src, icon, lazy) {
-    return src ? '<img alt=""' + (lazy ? ' loading="lazy"' : '') + ' src="' + esc(src) + '" onerror="this.src=DEFAULT_COVER">' : '<span class="ph mi">' + icon + '</span>';
+  // The picture for a place bigger than Material's tiles: Qobuz's own (600px), not the size Material's lists ask for.
+  function bigPic(src) { return changeImageSizing(src); }
+  // A cover, or the icon of its kind where there is none. round: an artist's in a list row (Material's own class for it)
+  function pic(src, icon, lazy, round) {
+    return src ? '<img alt=""' + (lazy ? ' loading="lazy"' : '') + (round ? ' class="circular"' : '') + ' src="' + esc(src) + '" onerror="this.src=DEFAULT_COVER">' : '<i class="ph material-icons">' + icon + '</i>';
   }
-  // A picture shown large, at its full size: Material's rows have theirs in a list's size (since 6.6)
-  function bigPic(src) { return src && typeof changeImageSizing === 'function' ? changeImageSizing(src) || src : src; }
   // The Hi-Res badge.
   function badge(it) { return it.hires ? '<span class="hires">' + esc(T.PLUGIN_QOBUZ_HIRES) + '</span>' : ''; }
   // An item as one of Material's list rows: its cover small, the title and subtitle, the hover buttons (a mouse), the ⋮.
@@ -1069,24 +945,24 @@
   function rowHtml(it, long) {
     var r = REG.push(it) - 1;
     return '<div class="trk' + (it.kind === 'round' ? ' round' : '') + '" data-r="' + r + '">' +
-      pic(it.image, PH[it.kind], true) +
+      pic(it.image, PH[it.kind], true, it.kind === 'round') +
       (it.hires ? '<span class="tx"><span class="t hr"><span class="tt">' + esc(it.title) + '</span>' + badge(it) + '</span>'
         : '<span class="tx"><span class="t">' + esc(it.title) + '</span>') +
-      (it.sub ? '<span class="s">' + esc(it.sub) + '</span>' : '') + '</span>' +
+      (it.sub || it.tracks ? '<span class="s">' + esc([it.sub, it.tracks].filter(Boolean).join(' ')) + '</span>' : '') + '</span>' +
       rowBtns(it, long) + menuBtn(it) + '</div>';
   }
   function tileHtml(it) {
     if (it.kind === 'track') { return rowHtml(it); }
     var r = REG.push(it) - 1, cls = it.kind === 'round' ? 'gi round' : it.kind === 'wide' ? 'gi wide' : 'gi';
     return '<div class="' + cls + '" data-r="' + r + '"><div class="cov">' +
-      pic(toggleBrowseImageSize(it.image, true), PH[it.kind], true) + badge(it) +
+      pic(it.kind === 'wide' ? bigPic(it.image) : toggleBrowseImageSize(it.image, true), PH[it.kind], true) + badge(it) +
       (it.playable && hov(it.addr) ? '<span class="gbtns">' + hoverHtml(it.addr.mat, false) + '</span>' : '') + imageBtn(it) + '</div>' +
       '<span class="git" title="' + esc(it.title) + '">' + esc(it.title) + '</span>' + (it.sub ? '<span class="gis" title="' + esc(it.sub) + '">' + esc(it.sub) + '</span>' : '') +
       (it.tracks ? '<span class="gis gtr">' + esc(it.tracks) + '</span>' : '') + menuBtn(it) + '</div>';
   }
   function head(title, count, more, extra, icon) {
     return '<div class="ghdr">' + (icon ? '<span class="hico">' + mi(icon) + '</span>' : '') + '<span class="gt">' + esc(title) + '</span>' + (extra || '') +
-      (count ? '<span class="n">' + count + '</span>' : '') + '<span class="grow"></span>' +
+      (count ? '<span class="n">' + count + '</span>' : '') + '<span class="spacer"></span>' +
       (more ? '<button class="more" type="button" data-more="' + esc(more.key) + '"' + (more.hidden ? ' hidden' : '') + '>' + esc(tr('More')) + '</button>' : '') + '</div>';
   }
   // Material's row: its first rowMax() tiles (songs: the first five), More only when the list holds more than that.
@@ -1096,7 +972,7 @@
     if (!data || !data.items.length) { return opts.always ? open + head(title, 0, null, opts.chooser, opts.icon) + none() + '</section>' : ''; }
     var tracks = data.items[0].kind === 'track', shown = data.items.slice(0, shelfSize(data.items[0].kind));
     var body = tracks ? '<div class="tracks">' + shown.map(function (x) { return rowHtml(x); }).join('') + '</div>'
-      : '<div class="scroller">' + shown.map(tileHtml).join('') + '</div>';
+      : '<div class="scroller grid-scroll">' + shown.map(tileHtml).join('') + '</div>';
     var more = opts.list ? { key: String(MORE.push(opts.list) - 1), hidden: !(data.more || data.count > shown.length) } : null;
     return open + head(title, data.count + (data.more ? '+' : ''), more, opts.chooser, opts.icon) + body + '</section>';
   }
@@ -1159,7 +1035,7 @@
   }
   function catChooser() {
     return CATS.length ? '<button class="pick cpick" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="pt">' +
-      esc(CATS[CAT].name) + '</span><span class="mi">arrow_drop_down</span></button>' : '';
+      esc(CATS[CAT].name) + '</span>' + mi('arrow_drop_down') + '</button>' : '';
   }
 
   // ---- My Stuff: each list a row whose More opens the list on its own page. A favourites list the account has none of: left out.
@@ -1197,7 +1073,7 @@
   }
 
   // ---- A list on its own page (a section's See all, a My Stuff list, a search's): search within (as you type), the sort,
-  // Material's Toggle view; its items as a grid (songs: a list). Its name and count are in the bar's title.
+  // Material's Toggle view; its items as a grid (songs: a list). Its name and count are in Material's toolbar.
   var SORTN = { qobuz: "Qobuz's order", as: 'Default order', alpha: 'Alphabetically', artist: 'By artist and album',
     new: 'Year (newest first)', old: 'Year (oldest first)' };
   var CUR = null;   // the list on view: { d, sorts, songs }
@@ -1273,8 +1149,7 @@
         box.insertAdjacentHTML('beforeend', d.items.map(function (x) { return gridOn() ? tileHtml(x) : rowHtml(x, view.useRecyclerForLists); }).join(''));
         settle();
       } else { redrawX(); }
-      var n = R.querySelector('.qtt .n');
-      if (n) { n.textContent = listCount(); }
+      bar();
     }).catch(function () {
       if (my !== S || cur !== CUR || !R) { return; }
       cur.busy = false;
@@ -1293,7 +1168,7 @@
     if (CUR.busy) { f.innerHTML = loading(); return; }
     if (!labGoes(l)) {
       f.innerHTML = '<div class="rclose lnote">' + (labWhole() ? '<span>' + esc(tr('Only the first %1 releases are loaded', l.pages * LAB_STEP)) + '</span>' : '') +
-        '<button class="pill" type="button" data-lmore="1">' + mi('expand_more') + '<span>' + esc(tr('Load more')) + '</span></button></div>';
+        '<button class="qpill" type="button" data-lmore="1">' + mi('expand_more') + '<span>' + esc(tr('Load more')) + '</span></button></div>';
       return;
     }
     f.innerHTML = loading();
@@ -1301,7 +1176,7 @@
     nearEnd = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { labNext(); } }, { root: body(), rootMargin: '0px 0px 800px 0px' });
     nearEnd.observe(f);
   }
-  function listCount() { return CUR.d.count + (S.list.batch && labMore(S.list) ? '+' : ''); }
+  function listCount() { var n = CUR.d.count; return n ? i18np('1 Item', '%1 Items', n).replace(String(n), n + (labMore(S.list) ? '+' : '')) : i18n('Empty'); }
   function listCmd(a) { return { command: [a.tag, 'items'], params: ['menu:' + a.tag].concat(a.id ? ['item_id:' + a.id] : [], a.genres ? ['genres:' + a.genres] : []) }; }
   // A list opened (See all): once its row is read (reading), Material's tap on it; a Home list, Material's fetchItems on
   // its command.
@@ -1321,17 +1196,8 @@
       return '<div class="xbody">' + xbody() + '</div>' + (l.batch ? '<div class="lfoot"></div>' : '');
     });
   }
-  // The tools of a list, an album or an artist: the ⋮ that holds them, and the field its Search within opens.
-  function withinHtml() {
-    return '<label class="qfield within"><span class="svgi" data-svg="text-search"></span><input type="search" placeholder="' + esc(tr('Search within')) + '" aria-label="' + esc(tr('Search within')) + '" value="' + esc(S.q) + '">' +
-      '<button class="ib wclr" type="button" aria-label="' + esc(tr('Clear')) + '"' + (S.q ? '' : ' hidden') + '>' + mi('close') + '</button></label>';
-  }
-  function toolsHtml(page) {
-    return (page === 'artist' ? ART : page === 'release' ? REL : page === 'list' && CUR) ? withinHtml() + xmoreBtn() : '';
-  }
-  function xmoreBtn() {
-    return '<button class="pick ib xmore" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(tr('More')) + '" title="' + esc(tr('More')) + '">' + mi('more_vert') + '</button>';
-  }
+  // Search within is there once the list, the artist or the album it looks in is read.
+  function canSearch() { return !!{ list: CUR, artist: S.ART, release: S.REL }[S.page]; }
   // the sorts this step offers: a list's (by its kind), an artist's (its releases'; Songs and Similar Artists by name only)
   function sortsNow() {
     if (S.page === 'artist') { return listSorts(relsNow(), { items: ART ? [].concat.apply([], ART.groups.map(function (g) { return g.items; })) : [] }); }
@@ -1342,8 +1208,8 @@
   function gridOn() { return !!view.grid.use; }
   function setGrid(on) {
     view.changeLayout(on);
-    redrawX();
-    scroller().scrollTop = 0;
+    if (S.page === 'credits') { render(0); } else { redrawX(); }
+    scroller().scrollTop = 0;   // to the top, as changeLayout does with Material's own list
   }
   function sorted(list) {
     var by = {
@@ -1394,17 +1260,14 @@
     markClear();
   }
   // Search within's ✕: there while it holds words.
-  function markClear() {
-    var c = R.querySelector('.wclr');
-    if (c) { c.hidden = !S.q; }
-  }
+  function markClear() { wField().parentNode.querySelector('.clr').hidden = !S.q; }
 
   // ---- The release view: an album opened from a tile (the Discography plugin's album view, without its Versions tab): the cover and its facts,
   // Material's pills (Play, Shuffle, Append, Next) under the cover, the tracks; the ⓘ after the pills (only when the album
   // has a review or awards) swaps the tracks for them. Wide (a computer, a tablet on its side): the cover at the left, the tracks at the right
   // on one screen; upright: the cover centred, the tracks under it.
   var REL = null;   // the album on view: { it, a, info }
-  // An album's title in the bar is the section it was opened from (its row's name, a list's, the artist's latest release)
+  // An album's title in Material's toolbar is the section it was opened from (its row's name, a list's, the artist's latest release)
   function openRelease(it, from, ev) { tap(it.addr, { page: 'release', rel: { it: it, from: from } }, ev); }
   function sectionOf(el) {
     var g = el.closest('.panel') && el.closest('.panel').querySelector('.ghdr .gt'), l = el.closest('.rlatest');
@@ -1413,12 +1276,13 @@
 
   // ---- An artist: the plugin's artist menu (Releases, under its Albums / EPs / Singles headings when the plugin groups
   // them; Songs; Biography; Similar Artists; its Qobuz favourite row), read once; each list read at what it shows.
-  function openArtist(it, ev) { tap(it.addr, { page: 'artist', art: { it: it }, sort: keptSort(ART_RELS) }, ev); }
+  function openArtist(it, ev) { tap(it.addr, artistStep(it), ev); }
+  function artistStep(it) { return { page: 'artist', art: { it: it }, sort: keptSort(ART_RELS) }; }
   // An album's Credits on a page of their own (Material's read of its Credits row): the plugin's rows ("Name: roles") as a
-  // shelf of people. A person is the plugin's search row for the name (Releases, Artists, Songs): Qobuz gives credits as
-  // names, no artist. A tap opens the album's own artist of that name (its "Artist:" row, the real one; no read), else the
-  // artist of that exact name in the row's Artists (read on the tap), else the name's own results (its row): each
-  // Material's tap on the row, as any artist or search opens.
+  // shelf of people, or a list of them (Toggle view). A person is the plugin's search row for the name (Releases, Artists,
+  // Songs): Qobuz gives credits as names, no artist. A tap opens the album's own artist of that name (its "Artist:" row, the
+  // real one; no read), else the artist of that exact name in the row's Artists (read on the tap), else the name's own
+  // results (its row): each Material's tap on the row, as any artist or search opens.
   function creditsPage() {
     return loadStrings().then(function () {
       // the plugin gives a row per person per set of roles, with its tracks unless it is on them all ("Name: roles ( 1-3 )";
@@ -1434,7 +1298,7 @@
       });
       people.forEach(function (p) { p.sub = p.roles.join(', '); p.tracks = p.all ? '' : tracksText(p.on, S.cred.tracks); });
       return '<section class="panel">' + head(T.PLUGIN_QOBUZ_PERFORMERS, people.length, null, null, 'people') +
-        '<div class="scroller people">' + people.map(tileHtml).join('') + '</div></section>';
+        (gridOn() ? '<div class="scroller grid-scroll people">' + people.map(tileHtml).join('') : '<div class="tracks people">' + people.map(function (p) { return rowHtml(p); }).join('')) + '</div></section>';
     });
   }
   // The plugin's track list ("1-3, 5"; several discs: "Disc 1: 1-3;  Disc 2: 5") added to a person's own (each disc's numbers).
@@ -1597,12 +1461,12 @@
     return '<div class="rtl" data-r="' + (REG.push(it) - 1) + '"><h2 class="rt">' + esc(it.title) + '</h2>' + menuBtn(it) + '</div>';
   }
   // (html: the text, drawn already)
-  function textPanel(cls, title, icon, text, credit, html) {
-    return '<section class="' + cls + '"><div class="ghdr rfocus" tabindex="-1"><span class="hico">' + mi(icon) + '</span><span class="gt">' + esc(title) + '</span></div><div class="rtext">' +
+  function textPanel(title, icon, text, credit, html) {
+    return '<section class="panel"><div class="ghdr rfocus" tabindex="-1"><span class="hico">' + mi(icon) + '</span><span class="gt">' + esc(title) + '</span></div><div class="rtext selectable">' +
       (html || paras(text).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('')) + (credit ? '<p class="rcred">' + esc(credit) + '</p>' : '') + '</div></section>';
   }
   function closeHtml() {
-    return '<div class="rclose"><button class="pill" type="button" data-rclose="1">' + mi('close') + '<span>' + esc(tr('Close')) + '</span></button></div>';
+    return '<div class="rclose"><button class="qpill" type="button" data-rclose="1">' + mi('close') + '<span>' + esc(tr('Close')) + '</span></button></div>';
   }
   // An artist or composer Qobuz has no photo of: one from the Music and Artist Information plugin, where LMS has it (it looks
   // in the music folder, on Discogs and Last.fm), put in its place once it is loaded; the page doesn't wait for it. Asked for
@@ -1649,7 +1513,7 @@
           (A.latest && shows('latest') ? '<div class="rlatest"><div class="rlab">' + esc(T.PLUGIN_QOBUZBROWSER_LATEST_RELEASE) + '</div>' + tileHtml(A.latest) + '</div>' : '') +
         '</div>' +
       '</div>' +
-      '<div class="rmain"><div class="rlist' + (S.info && A.bio !== null ? ' bio' : '') + '">' + artMain() + '</div></div>' +
+      '<div class="rmain"><div class="rlist grid-scroll">' + artMain() + '</div></div>' +
       '</div>';
   }
   // The artist's lists, in order: Songs, each release group (its rows are in: d), Similar Artists; without those the settings
@@ -1720,7 +1584,7 @@
   }
   // The biography in the lists' place (as an album's review): its paragraphs, Close at its foot.
   function bioHtml() {
-    return (ART.label ? textPanel('panel rbio', tr('About this label'), 'album', '', '', mdHtml(ART.bio)) : textPanel('panel rbio', T.PLUGIN_QOBUZ_BIOGRAPHY, 'person', ART.bio)) + closeHtml();
+    return (ART.label ? textPanel(tr('About this label'), 'album', '', '', mdHtml(ART.bio)) : textPanel(T.PLUGIN_QOBUZ_BIOGRAPHY, 'person', ART.bio)) + closeHtml();
   }
   function hasInfo(a) { return !!(a.info.desc || a.info.awards); }
   function release() {
@@ -1752,7 +1616,7 @@
   // words don't say.
   // (icon: one of Material's font, or "svg:" one of its pictures)
   function linkPill(cls, icon, text, tip, attr) {
-    return '<button class="lpill ' + cls + '" type="button"' + (attr || '') + (tip ? ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '"' : '') + '>' + (icon.indexOf('svg:') === 0 ? '<span class="svgi" data-svg="' + icon.slice(4) + '"></span>' : mi(icon)) + '<span>' + esc(text) + '</span></button>';
+    return '<button class="lpill ' + cls + '" type="button"' + (attr || '') + (tip ? ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '"' : '') + '>' + (icon.indexOf('svg:') === 0 ? maskSvg(icon.slice(4)) : mi(icon)) + '<span>' + esc(text) + '</span></button>';
   }
   // People as pills (what: artist, composer), plain words for one with no page of its own. More than five: the first four
   // and a pill with how many more, which shows them all (whole).
@@ -1771,7 +1635,6 @@
     var box = R.querySelector(what === 'artist' ? '.rarts' : '.rcomps');
     REL.whole[what] = true;
     box.innerHTML = what === 'artist' ? artistPills() : composerPills();
-    paintSvgs(box);
     sizeRel();
     if (box.children[4]) { box.children[4].focus({ preventScroll: true }); }
   }
@@ -1819,12 +1682,12 @@
         '</div>' +
       '</div>' +
       '<div class="rmain">' +
-        '<div class="rlist">' + relMain() + '</div>' +
+        '<div class="rlist grid-scroll">' + relMain() + '</div>' +
       '</div>' +
       '</div>';
   }
   function stepName(s) {
-    return s.page === 'search' ? s.search : s.page === 'credits' ? T.PLUGIN_QOBUZ_PERFORMERS : s.page === 'list' ? s.list.title : s.page === 'release' ? s.rel.from || (s.rel.it ? s.rel.it.title : '') || TITLE : s.page === 'artist' ? s.art.it.title : s.tab === 'mystuff' ? tr('My Stuff') : tr('Discover');
+    return s.page === 'search' ? s.search : s.page === 'credits' ? T.PLUGIN_QOBUZ_PERFORMERS : s.page === 'list' ? s.list.title : s.page === 'release' ? s.rel.from || (s.rel.it ? s.rel.it.title : '') : s.page === 'artist' ? s.art.it.title : s.tab === 'mystuff' ? tr('My Stuff') : tr('Discover');
   }
   // A track's title without the work it stands under (head: "Composer: Work"), where it starts with it: "Piano Concerto No. 1,
   // Op. 1: I. Vivace" -> "I. Vivace". Its start is what comes before a ": " or a " - ", and is the work's name or the
@@ -1869,7 +1732,7 @@
         // (a copy of the item, as other rows have it too: Material's grey card is on this one alone)
         var hd = x.addr || play ? { kind: own.kind, addr: Object.assign({}, own.addr, { mat: Object.assign({}, own.addr.mat), hover: hov((list[0] || own).addr) }), playable: play } : null, r = hd ? REG.push(hd) - 1 : -1;
         return '<div class="rhd' + (hd && hd.playable ? ' rplay' : '') + '"' + (hd ? ' data-r="' + r + '"' : '') + '><span class="t" title="' + esc(x.head) + '">' + esc(x.head) + '</span>' +
-          (hd ? '<span class="grow"></span>' + rowBtns(hd, view.useRecyclerForLists) + menuBtn(hd) : '') + '</div>';
+          (hd ? '<span class="spacer"></span>' + rowBtns(hd, view.useRecyclerForLists) + menuBtn(hd) : '') + '</div>';
       }
       if (!x.kind || !hit(x)) { return ''; }
       var t = { kind: 'track', sub: showArt ? x.artist : '', addr: x.addr, playable: canPlay(x.addr && x.addr.mat) };
@@ -1921,7 +1784,7 @@
       dec.innerHTML = x.desc.text.replace(/&copy(?!;)/g, '&copy;');
       var txt = dec.value, cm = /\s*(©[^©]{1,80})$/.exec(txt), credit = cm ? cm[1].trim() : '';
       if (cm) { txt = txt.slice(0, cm.index); }
-      out += textPanel('panel', tr('Review'), 'rate_review', txt, credit);
+      out += textPanel(tr('Review'), 'rate_review', txt, credit);
     }
     if (x.awards && x.awards.rows && x.awards.rows.length) {
       out += '<section class="panel">' + head(T.PLUGIN_QOBUZ_AWARDS, x.awards.rows.length, null, null, 'emoji_events') + '<div class="tracks">' +
@@ -1942,7 +1805,9 @@
   function sizeRel() {
     var rel = R && R.querySelector('.qmain .rel');
     if (!rel) { return; }
-    var qb = R.querySelector('.qbar'), side = rel.querySelector('.rside'), H = body().clientHeight - (qb.offsetParent ? qb.offsetHeight : 0), W = R.clientWidth, wide = R.classList.contains('wide');
+    // Measured as laid out, not as shown: Material shows the page scaled while it grows from a cover on its Home.
+    // (H rounded down: clientHeight can round up, and the page would get a scroll bar beside the list's)
+    var side = rel.querySelector('.rside'), H = Math.floor(parseFloat(getComputedStyle(body()).height)), W = R.clientWidth, wide = R.classList.contains('wide');
     if (!wide) {
       if (uprightAt.w !== W || H > uprightAt.h) { uprightAt = { w: W, h: H }; }
       H = uprightAt.h;
@@ -1974,7 +1839,7 @@
       var most = Math.min(W * 0.4, 420), rows = Math.floor((most + BAR_GAP) / ROW) * ROW - BAR_GAP;
       cover(Math.max(w, rows < words && words <= most ? Math.ceil(words) : rows));
       bar.classList.toggle('ic', words > w);
-      var past = function () { return Math.ceil(info.getBoundingClientRect().bottom + side.scrollTop - rel.getBoundingClientRect().top - (H - 16)); };
+      var past = function () { return info.offsetTop + info.offsetHeight - rel.offsetTop - (H - 16); };
       var at = W + 'x' + H, high = Math.max(Math.min(need, w), Math.round(w * (lat ? 0.55 : 0.65)), Math.min(w, w - past()));
       // an album with all its artists or composers shown (their +3) keeps the size it had
       if (!art && REL) { if ((REL.whole.artist || REL.whole.composer) && REL.fit && REL.fit.at === at) { high = REL.fit.high; } else { REL.fit = { at: at, high: high }; } }
@@ -1997,8 +1862,7 @@
     var list = rel.querySelector('.rlist');
     if (art) { R.style.setProperty('--rlh', 'none'); return; }
     if (!wide || !last) { return; }
-    var lr = last.getBoundingClientRect();
-    R.style.setProperty('--rlh', (Math.floor((lr.bottom + side.scrollTop - 12 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
+    R.style.setProperty('--rlh', (Math.floor((last.offsetTop + last.offsetHeight - 12 - list.offsetTop) / ROW) + 1) * ROW + 'px');
   }
   // The ⓘ at the lower right corner of the picture itself, which can be smaller than its place (.rcov.photo: whole in it).
   function placeInfo() {
@@ -2030,11 +1894,9 @@
       if (!m) { return; }
       fill(m, art ? artMain() : relMain()); m.scrollTop = 0;
       if (art && !on && S.q) { artFilter(); }
-      m.classList.toggle('bio', art && on);
       if (on) {
-        // its head at the top of the page's frame (under the bar where one shows); wide, where it is already, nothing moves
-        var qb = R.querySelector('.qbar'), top = qb.offsetParent ? qb.getBoundingClientRect().bottom : body().getBoundingClientRect().top;
-        body().scrollTop += m.getBoundingClientRect().top - top - 8;
+        // its head at the top of the page's frame; wide, where it is already, nothing moves
+        body().scrollTop += m.getBoundingClientRect().top - body().getBoundingClientRect().top - 8;
         var h = m.querySelector('.rfocus');
         if (h) { h.focus({ preventScroll: true }); }
       } else {
@@ -2042,7 +1904,7 @@
         infoAt = null;
         m.scrollTop = at.list;
         body().scrollTop = at.page;
-        if (b && !R.querySelector('.within.open')) { b.focus({ preventScroll: true }); }   // (typing in search within closed it: the field keeps the cursor)
+        if (b && !isOpen(wField())) { b.focus({ preventScroll: true }); }   // (typing in search within closed it: the field keeps the cursor)
       }
     }).catch(function (e) {
       if (my !== S || my.info !== on || !R) { return; }
@@ -2056,39 +1918,46 @@
   // ------------------------------------------------------------------ the page's choosers
   // The choosers: a button showing what is chosen; it opens a list of every choice, the current one ticked
   // (which there are: showChooser).
-  function menuEl() { return R.querySelector('.qmenu'); }
   function placeList(btn, right) {
-    var m = menuEl(), r = btn.getBoundingClientRect(), w = m.offsetWidth;
-    m.style.top = Math.round(r.bottom + 4) + 'px';
-    m.style.left = Math.round(Math.max(8, Math.min(right ? r.right - w : r.left, rightEdge() - w - 8))) + 'px';
-    m.style.maxHeight = Math.max(160, Math.min(440, innerHeight - r.bottom - 16)) + 'px';
-    btn.setAttribute('aria-expanded', 'true');
-    var on = m.querySelector('[aria-selected="true"]');
-    m.scrollTop = on ? on.offsetTop - m.clientHeight / 2 + on.offsetHeight / 2 : 0;
+    var r = btn.getBoundingClientRect(), w = MENU.offsetWidth;
+    MENU.style.left = Math.round(Math.max(8, Math.min(right ? r.right - w : r.left, innerWidth - w - 8))) + 'px';
+    MENU.style.maxHeight = Math.max(160, Math.min(440, innerHeight - r.bottom - 16)) + 'px';
+    // no room under the button: moved up to stay in the window, as Material's menus (Vuetify's calcYOverflow)
+    MENU.style.top = Math.round(Math.min(r.bottom + 4, innerHeight - MENU.offsetHeight - 12)) + 'px';
+    if (btn.matches('.pick')) { btn.setAttribute('aria-expanded', 'true'); }
+    var on = MENU.querySelector('[aria-selected="true"]');
+    MENU.scrollTop = on ? on.offsetTop - MENU.clientHeight / 2 + on.offsetHeight / 2 : 0;
   }
   function optHtml(i, name, on) {
-    return '<div class="mitem" role="option" tabindex="-1" data-i="' + i + '" aria-selected="' + on + '"><span class="mi chk">check</span><span class="mt2">' + esc(name) + '</span></div>';
+    return '<div class="mitem" role="option" tabindex="-1" data-i="' + i + '" aria-selected="' + on + '"><i class="material-icons chk">check</i><span class="mt2">' + esc(name) + '</span></div>';
   }
-  // A step's tools in Material's ⋮: search within, the sort (where it has more than one), a Qobuz list's genre, the view.
+  // A step's tools in Material's ⋮: search within, the sort (where it has more than one), a Qobuz list's genre, the view;
+  // last, an album's or an artist's Qobuz favourites (STEPFAV: its row, read before the menu opens).
+  var STEPFAV = null;
   function moreHtml() {
     var it = function (i, icon, name, sub) {
       return '<div class="mitem xitem" role="menuitem" tabindex="-1" data-i="' + i + '">' + icon + '<span class="mt2">' + esc(name) + '</span>' + (sub ? '<span class="xsub">' + esc(sub) + '</span>' : '') + '</div>';
     };
     var filt = !R.querySelector('.qfilter').hidden;
-    return it(0, '<span class="svgi" data-svg="text-search"></span>', tr('Search within'), S.q) +
+    return (canSearch() ? it(0, svg('text-search'), tr('Search within'), S.q) : '') +
       (sortsNow().length > 1 ? it(1, mi('sort'), tr('Sort'), tr(SORTN[S.sort])) : '') +
       (filt ? it(2, mi('filter_list'), tr('Genre'), genreLabel()) : '') +
-      (S.page === 'list' && !CUR.songs ? it(3, '<span class="svgi" data-svg="' + (gridOn() ? 'list' : 'grid') + '"></span>', tr('Toggle view')) : '');
+      ((S.page === 'list' && !CUR.songs) || S.page === 'credits' ? it(3, svg(gridOn() ? 'list' : 'grid'), tr('Toggle view')) : '') +
+      (STEPFAV ? it(4, STEPFAV.icon.svg ? svg(STEPFAV.icon.svg) : mi(STEPFAV.icon.icon), STEPFAV.title) : '');
   }
-  function pickMore(i, at) {
+  function pickMore(i) {
     closeMenus();
     if (i === 0) { openWithin(); }
-    if (i === 1) { showChooser('s', sortsNow().map(function (k, n) { return optHtml(n, tr(SORTN[k]), k === S.sort); }).join(''), at, true); }
+    if (i === 1) { showChooser('s', sortsNow().map(function (k, n) { return optHtml(n, tr(SORTN[k]), k === S.sort); }).join(''), moreBtn(), true); }
     if (i === 2) { openMenu(R.querySelector('.gpick')); }
     if (i === 3) { setGrid(!gridOn()); }
+    if (i === 4) { view.doTextClick(favRow(STEPFAV)); }
+  }
+  function openMore() {
+    var of = S.page === 'artist' ? ART.it : S.page === 'release' ? REL.it : null, open = function (f) { STEPFAV = f; showChooser('x', moreHtml(), moreBtn(), true); };
+    if (of) { reading({ id: view.current.id }, readFav(of), open); } else { open(null); }
   }
   function openMenu(btn) {
-    if (btn.classList.contains('xmore')) { showChooser('x', moreHtml(), btn, true); return; }
     // the genres read first (reading: other taps wait), then their dialog
     if (btn.classList.contains('gpick')) { reading(view.current, genres(), function (g) { openGenres(g.map(function (x) { return x.name; })); }); return; }
     showChooser('p', CATS.map(function (c, i) { return optHtml(i, c.name, i === CAT); }).join(''), btn, false);
@@ -2096,12 +1965,11 @@
   // A chooser shown (mode: s sort, p playlists category, x the ⋮, b Qobuz Goodies), one of Material's menus
   // while it shows (menuShown).
   function showChooser(mode, html, btn, right) {
-    var m = menuEl(), was = !m.hidden && m.getAttribute('data-mode');
+    var was = !MENU.hidden && MENU.getAttribute('data-mode');
     if (was && was !== mode) { menuShown(was, false); }
-    m.setAttribute('data-mode', mode);
-    m.innerHTML = html;
-    paintSvgs(m);
-    m.hidden = false;
+    MENU.setAttribute('data-mode', mode);
+    MENU.innerHTML = html;
+    MENU.hidden = false;
     menuShown(mode, true);
     placeList(btn, right);
   }
@@ -2126,11 +1994,10 @@
       view.refreshList(false);
     });
   }
-  // Material's read of a changed step is back: the step's record takes the change, its title, grid or list as its list is set
+  // Material's read of a changed step is back: the step's record takes the change, its grid or list as its list is set
   // (browseHandleListResponse), and is drawn from the top as a step just opened.
   function changed(rec) {
     Object.assign(rec, rec.next, { next: null, reads: null, info: false, REL: null, ART: null });
-    if (rec !== REC.get(opened)) { view.headerTitle = stepName(rec); }
     if (store.state.gridPerView) { view.grid.use = isSetToUseGrid(gridCommand(view), view.current); }
     DRAWN = null;
     view.$nextTick(function () { render(0); });
@@ -2211,9 +2078,27 @@
     GENRES.picked = S.genre ? S.genre.split('|') : [];
     GENRES.show = true;
   }
+  // The genre button pointed at: every genre picked, one to a line, under it, in Material's tooltip (nowplaying-page.js: its time's)
+  var TIP = null;
+  function genreTip(on) {
+    if (!TIP) {
+      if (!on) { return; }
+      TIP = new Vue({
+        parent: view,
+        template: '<v-tooltip bottom :position-x="x" :position-y="y" v-model="show"><div v-for="g in genres">{{g}}</div></v-tooltip>',
+        data: { show: false, x: 0, y: 0, genres: [] }
+      });
+      TIP.$mount();
+    }
+    if (on) {
+      var r = R.querySelector('.gpick').getBoundingClientRect();
+      TIP.x = r.left + r.width / 2; TIP.y = r.bottom;
+      TIP.genres = S.genre.split('|');
+    }
+    TIP.show = on;
+  }
   function closeChooser() {
-    var m = menuEl();
-    if (!m.hidden) { m.hidden = true; menuShown(m.getAttribute('data-mode'), false); }
+    if (!MENU.hidden) { MENU.hidden = true; menuShown(MENU.getAttribute('data-mode'), false); }
     R.querySelectorAll('.pick[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
   }
   // The recent searches under the search field, one of Material's menus while they show.
@@ -2225,10 +2110,11 @@
     if (!R) { return; }
     closeChooser();
     recentShown(false);
+    genreTip(false);
   }
   // The page's menus are Material's menus while they show (store.js menuVisible, as each of Material's own menus tells it,
   // under a name of its own): in its visibleMenus, so Material's own taps, Back and Home leave the step be while one shows
-  // (browseClick, backBtnPressed, homeBtnPressed), as do the page's bar's (browseHeaderAction's: menuOpen); Esc and a
+  // (browseClick, backBtnPressed, homeBtnPressed), as do the page's own (menuOpen); Esc and a
   // phone's back close it (main.js handleEsc: closeMenu); a tap outside closes it (outside).
   var MENUS = {};
   function menuShown(name, on) {
@@ -2242,9 +2128,9 @@
   // meets the menu still open; a click made by a script, or one with no pointer, is left alone (Vuetify's own rule).
   function outside(e) {
     if (!R || ('isTrusted' in e && !e.isTrusted) || ('pointerType' in e && !e.pointerType)) { return; }
-    var path = e.composedPath(), m = menuEl(), mode = !m.hidden && path.indexOf(m) < 0 ? m.getAttribute('data-mode') : null;
-    var rec = !R.querySelector('.qrecent').hidden && path.indexOf(R.querySelector('.qsearch')) < 0;
-    if (mode) { setTimeout(function () { if (R && !menuEl().hidden && menuEl().getAttribute('data-mode') === mode) { closeChooser(); } }, 0); }
+    var path = e.composedPath(), rs = R.querySelector('.qrecent'), mode = !MENU.hidden && path.indexOf(MENU) < 0 ? MENU.getAttribute('data-mode') : null;
+    var rec = !rs.hidden && path.indexOf(rs) < 0 && path.indexOf(qField().parentNode) < 0;
+    if (mode) { setTimeout(function () { if (R && !MENU.hidden && MENU.getAttribute('data-mode') === mode) { closeChooser(); } }, 0); }
     if (rec) { setTimeout(function () { if (R && !R.querySelector('.qrecent').hidden) { recentShown(false); } }, 0); }
   }
   // Genres picked: the step on view changed to them: a list, to that list in them; Discover, read again.
@@ -2285,14 +2171,25 @@
     }).catch(failed);
   }
 
-  // Recent searches (the plugin's own list), under the field while it is empty and focused.
+  // The two fields in Material's toolbar, Qobuz's search and search within (their inputs): each shows while it is open.
+  // To Material an open one is its own search within its list (its searchActive, 2).
+  function qField() { return BAR.querySelector('.qsearch input'); }
+  function wField() { return BAR.querySelector('.within input'); }
+  function isOpen(f) { return !f.parentNode.hidden; }
+  function openField(f, on) {
+    f.parentNode.hidden = !on;
+    BAR.classList.toggle('open', on);
+    if (on) { view.searchActive = 2; f.focus(); return; }
+    f.blur();
+    if (view.searchActive === 2) { view.searchActive = 0; }
+  }
+  // Recent searches (the plugin's own list), under Qobuz's search while it is empty and focused.
   var RECENT = [];
   function showRecent() {
     var rec = R.querySelector('.qrecent');
     searchMenu().then(function (rs) {
       rs = RECENT = rs.filter(function (x) { return x.type !== 'search'; });
-      var inp = R.querySelector('.qsearch input');
-      if (!rs.length || inp.value || R.getRootNode().activeElement !== inp) { return; }
+      if (!R || !rs.length || qField().value || document.activeElement !== qField()) { return; }
       rec.innerHTML = '<div class="rh">' + esc(tr('Recent searches')) + '</div>' + rs.map(function (x, i) {
         return '<div class="ri" data-recent="' + i + '">' + mi('history') + '<span class="t">' + esc(x.name) + '</span></div>';
       }).join('');
@@ -2301,32 +2198,25 @@
   }
   // Search within's field closed (the ⋮ in the active colour while it holds words).
   function closeWithin(force) {
-    var w = R.querySelector('.within.open');
-    if (!w || (!force && R.getRootNode().activeElement === w.querySelector('input'))) { return; }
-    w.classList.remove('open');
+    var w = wField();
+    if (!isOpen(w) || (!force && document.activeElement === w)) { return; }
+    openField(w, false);
     markMore();
     markClear();
-  }
-  // Back with one of the page's fields open (as Material's Back with its search within open: browseGoBack): the field
-  // closes, and that is all.
-  function closeField() {
-    var w = R.querySelector('.within.open'), qs = R.querySelector('.qsearch.open');
-    if (w) { w.querySelector('input').blur(); closeWithin(true); return true; }
-    if (qs) { qs.querySelector('input').blur(); openSearch(false); return true; }
-    return false;
   }
   // Material's search-within key: the page's search within where the step has one, else Qobuz's search; with Qobuz's search
   // open, that search (Material's: a search open is the one its key goes to)
   function openWithin() {
-    var w = R.querySelector('.within');
-    if (w && !R.querySelector('.qsearch.open')) { w.classList.add('open'); w.querySelector('.wclr').hidden = false; w.querySelector('input').focus(); } else { openSearch(true); }
+    var w = wField();
+    if (!canSearch() || isOpen(qField())) { openSearch(true); return; }
+    w.parentNode.querySelector('.clr').hidden = false;
+    openField(w, true);
   }
+  // Qobuz's search opened or closed: empty each time it opens, as Material's own field is (text-field.js mounted)
   function openSearch(on) {
-    var qs = R.querySelector('.qsearch');
-    if (!on) { if (qs.classList.contains('open')) { qs.classList.remove('open'); recentShown(false); } return; }
-    qs.classList.add('open');
-    qs.querySelector('.clr').hidden = false;
-    qs.querySelector('input').focus();
+    var q = qField();
+    if (on && !isOpen(q)) { q.value = ''; }
+    if (on) { openField(q, true); } else if (isOpen(q)) { openField(q, false); recentShown(false); }
   }
   // A typed search: Material's entry on the plugin's New search row (from the read made when the field was focused); when
   // that read is still on its way, it waits (reading). A recent search tapped is searched for by its words: its place in
@@ -2335,7 +2225,6 @@
     term = term.trim();
     if (!term) { return; }
     closeMenus();
-    R.querySelector('.qsearch input').blur();
     reading(view.current, OPEN.search || searchMenu(), function (rs) {
       var ns = rs.filter(function (r) { return r.type === 'search'; })[0];
       if (!ns || !ns.addr || !ns.addr.mat) { throw new Error('Qobuz: no new search'); }
@@ -2345,19 +2234,15 @@
     });
   }
 
-  // Material's svg icons in the text colour (a mask over currentColor, so every theme).
-  function paintSvgs(root) {
-    root.querySelectorAll('.svgi[data-svg]').forEach(function (e) {
-      var u = 'url(/material/svg/' + e.getAttribute('data-svg') + '?c=000)';
-      e.style.webkitMaskImage = u;
-      e.style.maskImage = u;
-    });
-  }
-
-  // ------------------------------------------------------------------ the page's events (all on its root)
+  // ------------------------------------------------------------------ the page's events
   function itemAt(el) { var r = el && REG[Number(el.getAttribute('data-r'))]; return r ? r.addr || r.credit : null; }
   function bind() {
-    R.addEventListener('click', click);
+    [R, BAR, MENU].forEach(function (e) { e.addEventListener('click', click); });
+    var gp = R.querySelector('.gpick');
+    if (!IS_MOBILE) {
+      gp.addEventListener('mouseenter', function () { if (S.genre) { genreTip(true); } });
+      ['mouseleave', 'click'].forEach(function (n) { gp.addEventListener(n, function () { genreTip(false); }); });
+    }
     // Material's item menu on a right click (its contextMenu: off a mobile only), as on its own rows; else its ⋮
     R.addEventListener('contextmenu', function (e) {
       var t = e.target.closest('.gi[data-r], .trk[data-r], .rhd[data-r], .rtl[data-r]');
@@ -2365,55 +2250,57 @@
       e.preventDefault();
       if (!IS_MOBILE) { itemMenu(itemAt(t), e); }
     });
-    R.addEventListener('input', function (e) {
-      if (e.target.closest('.within')) { S.q = e.target.value; qChanged(); return; }
-      if (e.target.closest('.qsearch')) {
-        R.querySelector('.qsearch .clr').hidden = !e.target.value && !R.querySelector('.qsearch').classList.contains('open');
-        if (e.target.value) { recentShown(false); } else { showRecent(); }
-      }
+    BAR.addEventListener('input', function (e) {
+      if (e.target === wField()) { S.q = e.target.value; qChanged(); } else if (e.target.value) { recentShown(false); } else { showRecent(); }
     });
-    R.addEventListener('focusin', function (e) { if (e.target.matches('.qsearch input') && !e.target.value) { showRecent(); } });
-    // (Esc in a field is Material's: its keyup, handleEsc, then its Back, which closes the field: goBack above)
-    R.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && e.target.matches('.qsearch input')) { e.preventDefault(); search(e.target.value); }
-      if (e.key === 'Enter' && e.target.matches('.within input')) { e.target.blur(); closeWithin(true); }
+    BAR.addEventListener('focusin', function (e) { if (e.target === qField() && !e.target.value) { showRecent(); } });
+    // (Esc in a field is Material's: its keyup, handleEsc, then its Back, which closes the field: searchActive above)
+    BAR.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target === qField()) { e.preventDefault(); search(e.target.value); }
+      if (e.key === 'Enter' && e.target === wField()) { closeWithin(true); }
     });
-    R.querySelector('.qb').addEventListener('scroll', closeChooser, { passive: true });
-    R.addEventListener('touchstart', function (e) { try { ownTouch(e); } catch (x) { } }, { passive: true });
-    // A phone's swipe on a tile, its row or a heading changes no page (Material's touchStart and swipe, which can't see into the page)
-    R.addEventListener('touchend', function (e) { if (!store.state.desktopLayout && e.target.closest('.gi, .scroller, .ghdr')) { view.$root.touch = undefined; } });
+    // As the page scrolls (not a row of covers, sideways): its chooser closes, and Material does as for its own list (its
+    // handleScroll: its item menu closes, its scroll bar shows on a phone or a tablet, as while the page is touched: msRegister)
+    msRegister(view, body());
+    body().addEventListener('scroll', function (e) { if (!e.target.matches('.scroller')) { closeChooser(); view.handleScroll(); } }, { passive: true, capture: true });
+    // A swipe on a row of covers, or on any tile, changes no page and opens no queue, as on Material's own tiles
+    R.addEventListener('touchend', function (e) { if (e.target.closest('.gi, .scroller')) { view.$root.touch = undefined; } });
   }
   // Each tap is Material's own (its click, itemAction or itemMenu, with their checks), or a step of Material's; the page's
-  // own choosers and fields act at once. The bar's buttons, as Material's toolbar actions (browseHeaderAction, its search
-  // button), leave the step be while a menu is open (menuOpen; the tap closes the menu: outside).
+  // own choosers and fields act at once, and leave the step be while a menu is open (menuOpen; the tap closes the menu: outside).
   function click(e) {
     var t = e.target;
-    if (t.closest('.qback')) { return; }   // Material's own back button (build)
-    if (t.closest('.qhome')) { view.homeBtnPressed(); return; }
-    if (t.closest('.qtt')) { if (!menuOpen()) { closeField(); view.showHistory(e); } return; }   // Material's title: its list of steps
-    if (t.closest('.qsopen')) { if (!menuOpen()) { openSearch(true); } return; }
-    var wi = t.closest('.within');
-    if (!wi) { closeWithin(); }
-    if (!t.closest('.qsearch') && !R.querySelector('.qsearch input').value) { openSearch(false); }
+    if (!t.closest('.within')) { closeWithin(); }
+    if (!t.closest('.qsearch, .qrecent') && !qField().value) { openSearch(false); }
     // A tab: the step on view changed to it (the plugin's top menu, as Material reads it)
     var tab = t.closest('.qtab');
     if (tab) {
       var to = tab.getAttribute('data-tab');
-      if (!menuOpen() && to !== S.page) { R.querySelector('.qsearch input').value = ''; change(Promise.resolve(TOPCMD), { tab: to, page: to }); }
+      if (!menuOpen() && to !== S.page) { qField().value = ''; change(Promise.resolve(TOPCMD), { tab: to, page: to }); }
       return;
     }
     // A field's ✕: clears it and keeps the cursor in it (Material's clearable field); an empty field: closes it
-    if (t.closest('.qsearch .clr')) {
-      var inp = R.querySelector('.qsearch input');
-      if (inp.value) { inp.value = ''; if (R.getRootNode().activeElement === inp) { showRecent(); } else { inp.focus(); } } else { openSearch(false); }
-      t.closest('.qsearch .clr').hidden = !R.querySelector('.qsearch').classList.contains('open');
+    var clr = t.closest('.clr');
+    if (clr && clr.closest('.within')) {
+      e.preventDefault();
+      if (!S.q) { closeWithin(true); return; }
+      S.q = wField().value = '';
+      qChanged();
+      wField().focus();
+      return;
+    }
+    if (clr) {
+      var q = qField();
+      if (!q.value) { openSearch(false); return; }
+      q.value = '';
+      if (document.activeElement === q) { showRecent(); } else { q.focus(); }
       return;
     }
     var rc = t.closest('[data-recent]');
     if (rc) {
       var x = RECENT[Number(rc.getAttribute('data-recent'))];
       if (x) {
-        R.querySelector('.qsearch input').value = x.name;
+        qField().value = x.name;
         search(x.name);
       }
       return;
@@ -2425,8 +2312,6 @@
       openList(listTarget(l), { page: 'list', list: l, sort: keptSort(l) || (S.page === 'artist' && S.sort === 'alpha' ? S.sort : ''), q: S.page === 'artist' ? S.q : '' }, e);
       return;
     }
-    if (t.closest('.wclr') && !S.q) { e.preventDefault(); closeWithin(true); return; }
-    if (t.closest('.wclr')) { e.preventDefault(); S.q = ''; R.querySelector('.within input').value = ''; qChanged(); R.querySelector('.within input').focus(); return; }
     var tm = t.closest('.tmenu');
     if (tm) { e.stopPropagation(); itemMenu(itemAt(tm.closest('[data-r]')), e); return; }
     var ha = t.closest('[data-act]');
@@ -2485,8 +2370,8 @@
     if (pk) { if (!menuOpen()) { openMenu(pk); } return; }
     var mit = t.closest('.mitem');
     if (mit) {
-      var mode = menuEl().getAttribute('data-mode'), mix = Number(mit.getAttribute('data-i'));
-      if (mode === 'x') { pickMore(mix, R.querySelector('.xmore')); } else if (mode === 's') { pickSort(mix); } else if (mode === 'b') { closeMenus(); if (GOODIES[mix]) { openWebLink(GOODIES[mix]); } } else { pickPlaylists(mix); }
+      var mode = MENU.getAttribute('data-mode'), mix = Number(mit.getAttribute('data-i'));
+      if (mode === 'x') { pickMore(mix); } else if (mode === 's') { pickSort(mix); } else if (mode === 'b') { closeMenus(); if (GOODIES[mix]) { openWebLink(GOODIES[mix]); } } else { pickPlaylists(mix); }
     }
   }
 
@@ -2494,7 +2379,6 @@
   var seq = 0;   // a redraw of the step on view (a genre, a tab, a resize): the latest one draws (as Material's nextReqId)
   // A step drawn as Material moves between its pages: what is on view stays (the item tapped on Material's grey card) while
   // Material reads the next step; then the step is shown at once, the page's own reads for it under its loading line.
-  var TITLE = 'Qobuz';   // the bar's title at the page's start
   function render(scrollTo) {
     if (!R) { return; }
     var my = ++seq, page = S.page, main = R.querySelector('.qmain');
@@ -2519,7 +2403,6 @@
       if (my !== seq || !R) { return; }
       frame(page);
       main.innerHTML = html;
-      paintSvgs(main);
       sizeRel();
       if (document.fonts) { document.fonts.ready.then(function () { if (my === seq) { sizeRel(); } }); }
       scroller().scrollTop = scrollTo || 0;
@@ -2533,35 +2416,23 @@
       R.setAttribute('data-ready', '1');
     });
   }
-  // The page's bar for a step: the genre filter (Discover and its lists), the tabs (none on in a search), the search field.
+  // What stands round a step's rows: the logo, the genre filter (Discover and its lists) and the tabs, or none of them (a list,
+  // an album, an artist, a search, Credits); the fields closed; Material's toolbar.
   function frame(page) {
-    homeBtn();
     R.classList.toggle('relview', page === 'release' || page === 'artist');
-    // a step into search results, a list, an album, an artist or Credits: no logo or bar; its tools in the top row's ⋮
-    var sub = page === 'search' || page === 'list' || page === 'release' || page === 'artist' || page === 'credits', xt = R.querySelector('.qxt');
-    R.classList.toggle('sub', sub);
-    xt.innerHTML = sub ? toolsHtml(page) : '';
-    paintSvgs(xt);
-    var withFilter = page === 'discover' || (page === 'list' && (S.list.type === 'sec' || S.list.type === 'pl'));
-    R.querySelector('.qfilter').hidden = !withFilter;
-    markMore();
+    R.classList.toggle('sub', page !== 'discover' && page !== 'mystuff');
+    R.querySelector('.qfilter').hidden = !(page === 'discover' || (page === 'list' && (S.list.type === 'sec' || S.list.type === 'pl')));
     R.querySelector('.gpick .pt').textContent = genreLabel();
-    // in a search (the field holds it, no tab is on): a search step after the last tab step
-    var lastTab = -1, lastSearch = -1;
-    chain().forEach(function (x, i) { if (x.page === 'search') { lastSearch = i; } if (x.page === 'discover' || x.page === 'mystuff') { lastTab = i; } });
-    var inSearch = lastSearch > lastTab;
     R.querySelectorAll('.qtab').forEach(function (b) {
-      var on = !inSearch && b.getAttribute('data-tab') === S.tab;
+      var on = b.getAttribute('data-tab') === S.tab;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
-    var inp = R.querySelector('.qsearch input');
-    if (inSearch) { inp.value = S.page === 'search' ? S.search : inp.value; }
-    R.querySelector('.qsearch').classList.remove('open');
-    R.querySelector('.qsearch .clr').hidden = !inSearch && !inp.value;
-    // Material's title: this step's name alone (a list's count by it), Qobuz at the page's start; Back steps back.
-    R.querySelector('.qtt').innerHTML = '<span class="cur">' + esc(S !== REC.get(opened) || (page === 'release' && S.rel.shelf) ? stepName(S) : TITLE) + '</span>' +
-      (page === 'list' && CUR ? '<span class="n">' + listCount() + '</span>' : '');
+    wField().value = S.q;
+    openField(qField(), false);
+    openField(wField(), false);
+    bar();
+    markMore();
   }
   // New content put in a part of the page, its rows watched (settle).
   function fill(el, html) {
